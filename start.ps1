@@ -1,5 +1,9 @@
 ﻿param([switch]$Stop, [switch]$Elevated)
 $ErrorActionPreference = 'Stop'
+if ($Stop) {
+    & (Join-Path $PSScriptRoot 'stop.ps1') -Elevated:$Elevated
+    exit $LASTEXITCODE
+}
 try {
     $clients = @(Get-Process -Name rustme -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'RustMe Client' })
     if ($clients.Count -ne 1) { throw 'Запустите игру RustMe и войдите в мир. Нужен ровно один RustMe Client.' }
@@ -12,14 +16,14 @@ try {
         $helper = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru
         exit $helper.ExitCode
     }
-    $runtimeRoot = Join-Path $PSScriptRoot 'bin\HudAim\Release'
+    $runtimeRoot = Join-Path $PSScriptRoot 'bin\Freecam20261120\Release'
     $loader = Join-Path $runtimeRoot 'Loader.exe'
     $library = Join-Path $runtimeRoot 'weaver.dll'
     foreach ($requiredFile in @($loader, $library)) {
         if (-not (Test-Path -LiteralPath $requiredFile)) { throw "Не найден файл: $requiredFile. Выполните build.cmd." }
     }
     if (-not $Stop) {
-        foreach ($legacyRelative in @('bin\Prediction\Release','bin\Fixes\Release','bin\Modules\Release','bin\ESP\Release','bin\Lunaris\Release','bin\Release')) {
+        foreach ($legacyRelative in @('bin\ItemESP20261120\Release','bin\Aim20261120\Release','bin\Update20261120r2\Release','bin\Update20261120b\Release','bin\Update20261120\Release','bin\Prediction\Release','bin\Fixes\Release','bin\Modules\Release','bin\ESP\Release','bin\Lunaris\Release','bin\Release')) {
             $legacyRoot = Join-Path $PSScriptRoot $legacyRelative
             $legacyLibrary = Join-Path $legacyRoot 'weaver.dll'
             $gameProcess.Refresh()
@@ -48,6 +52,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Не удалось найти метаданные. См. binding-error.txt и tools\binding\binding-log.txt.' }
         $sessionConfig = ($bindingOutput -join "`n") | ConvertFrom-Json
         if ($sessionConfig.processId -ne $gameProcess.Id -or [string]$sessionConfig.processStartUtcTicks -ne [string]$gameProcess.StartTime.ToUniversalTime().Ticks) { throw 'Игра перезапущена во время поиска. Повторите запуск.' }
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tools\binding\icons.txt') -Destination (Join-Path $runtimeRoot 'icons.txt')
         $sessionFile = Join-Path $runtimeRoot 'session.json'
         [IO.File]::WriteAllText($sessionFile, ($sessionConfig | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
     }
@@ -63,7 +68,7 @@ try {
             try { $status = Get-Content -LiteralPath $statusFile -Raw | ConvertFrom-Json } catch { Start-Sleep -Milliseconds 100; continue }
             if ($status.processId -eq $gameProcess.Id) {
                 if ($Stop -and -not $status.running) { Write-Output 'Внутренний ESP остановлен.'; exit 0 }
-                if (-not $Stop -and $status.running -and $status.guiReady -and -not $status.error) { Write-Output 'weaver запущен. Insert: меню. Средняя кнопка: ESP. F10: остановить.'; exit 0 }
+                if (-not $Stop -and $status.running -and $status.guiReady -and (-not $status.error -or $status.error -eq 'waiting for world')) { Write-Output 'weaver запущен. Insert: меню. Средняя кнопка: ESP. F10: остановить.'; exit 0 }
                 if (-not $Stop -and -not $status.running) { throw 'DLL остановилась. См. internal-log.txt и internal-status.json.' }
             }
         }

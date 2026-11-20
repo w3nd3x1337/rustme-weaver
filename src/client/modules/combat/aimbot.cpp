@@ -1,3 +1,4 @@
+#include "client/modules/movement/freecam.hpp"
 #include "client/render/layers.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -6,20 +7,28 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <unordered_set>
 namespace client_gui::aim {
+namespace {std::atomic<double> debug_gain_x{.15},debug_gain_y{.15};}
 namespace {std::atomic<unsigned> input_error{0};struct InputControl {double base=.15,fov_factor=1,gain_x=.15,gain_y=.15,yaw{},pitch{},last_yaw{},last_pitch{},sent_time{},step_time{};unsigned response_frames{};long sent_x{},sent_y{};bool invert{},ready{},pending{};} control;double wrap(double a){return std::remainder(a,360.);}}
 void configure_control(float sensitivity,float base_fov,bool invert,const std::array<double,16>& view,const std::array<double,16>& projection,bool valid){auto& c=control;if(!valid){c.ready=false;c.pending=false;input_error.store(ERROR_INVALID_DATA);return;}double fov=2*std::atan(1/std::max(projection[5],.001))*180/3.141592653589793;double ratio=std::clamp(fov/std::clamp((double)base_fov,30.,170.),.03,2.);double base=1.2*std::pow(std::clamp((double)sensitivity,0.,1.)*.6+.2,3);double yaw=std::atan2(view[8],view[0])*180/3.141592653589793,pitch=std::asin(std::clamp(-view[6],-1.,1.))*180/3.141592653589793;double now=GetTickCount64()*.001;
- if(!c.ready||std::abs(c.base-base)>1e-6||std::abs(c.fov_factor-ratio)>c.fov_factor*.04){c.gain_x=c.gain_y=base*ratio;c.pending=false;}
- else if(c.pending){++c.response_frames;double dx=wrap(yaw-c.last_yaw),dy=pitch-c.last_pitch;auto learn=[](long counts,double angle,double& gain){if(std::abs(counts)<2||std::abs(angle)<.0001)return;double observed=std::abs(angle/counts);if(observed>gain*.2&&observed<gain*5)gain=observed;};if(std::hypot(dx,dy)>.0001&&c.response_frames>=2){learn(c.sent_x,dx,c.gain_x);learn(c.sent_y,dy,c.gain_y);c.pending=false;}else if(now-c.sent_time>.08)c.pending=false;}
+ if(!std::isfinite(sensitivity)||!std::isfinite(base_fov)||!std::isfinite(yaw)||!std::isfinite(pitch)||!std::all_of(view.begin(),view.end(),[](double v){return std::isfinite(v);})||!std::isfinite(projection[5])||projection[5]<=0){c.ready=false;c.pending=false;input_error.store(ERROR_INVALID_DATA);return;}
+ if(!c.ready||std::abs(c.base-base)>1e-6||std::abs(c.fov_factor-ratio)>c.fov_factor*.04||c.invert!=invert){c.pending=false;c.step_time=0;}
+ else if(c.pending){++c.response_frames;double dx=wrap(yaw-c.last_yaw),dy=pitch-c.last_pitch,elapsed=now-c.sent_time;if((elapsed>=.02&&c.response_frames>=2&&std::hypot(dx,dy)>.005)||elapsed>=.08)c.pending=false;}
+ c.gain_x=c.gain_y=std::clamp(base*ratio,.0001,1.2);
+ debug_gain_x.store(c.gain_x,std::memory_order_relaxed);debug_gain_y.store(c.gain_y,std::memory_order_relaxed);
  c.base=base;c.fov_factor=ratio;c.yaw=yaw;c.pitch=pitch;c.invert=invert;c.ready=true;
 }
 
-void Controller::reset(){target_=0;remainder_x_=0;remainder_y_=0;}
-Motion Controller::step(const std::vector<Candidate>& candidates,float fov,float smooth,float dt,double gain_x,double gain_y) {
+void Controller::reset(){target_=0;point_=0;remainder_x_=0;remainder_y_=0;}
+Motion Controller::step(const std::vector<Candidate>& candidates,float fov,float smooth,float dt,double gain_x,double gain_y,Priority priority) {
  if(!std::isfinite(fov)||!std::isfinite(smooth)||!std::isfinite(dt)||dt<=0){reset();return {};}
  const Candidate* best=nullptr;double best_score=std::numeric_limits<double>::max();
  constexpr double degrees=180.0/3.141592653589793;
+ std::unordered_set<uintptr_t> primary_visible;
+ for(const auto& candidate:candidates)if(candidate.point==0&&candidate.visible&&std::isfinite(candidate.x)&&std::isfinite(candidate.y)&&std::isfinite(candidate.z)&&candidate.z<-.001)primary_visible.insert(candidate.id);
  for(const auto& candidate:candidates) {
+  if(candidate.point!=0&&primary_visible.count(candidate.id))continue;
   if(!candidate.visible||!std::isfinite(candidate.x)||!std::isfinite(candidate.y)||!std::isfinite(candidate.z)||candidate.z>=-.001)continue;
   double distance=std::hypot(std::hypot(candidate.x,candidate.y),candidate.z);
   if(distance<.001)continue;
@@ -27,32 +36,41 @@ Motion Controller::step(const std::vector<Candidate>& candidates,float fov,float
   if(angle>std::clamp(static_cast<double>(fov),1.0,180.0)/2)continue;
   double yaw=std::atan2(candidate.x,-candidate.z)*degrees;
   double pitch=std::atan2(candidate.y,std::hypot(candidate.x,candidate.z))*degrees;
-  if(smooth<=1.0001f&&candidate.id==target_){best=&candidate;break;}
-  double score=yaw*yaw+pitch*pitch;
+  double range=candidate.distance>0&&std::isfinite(candidate.distance)?candidate.distance:distance;
+  double angular=angle/(std::clamp(static_cast<double>(fov),1.0,180.0)*.5);
+  double score=priority==Priority::Distance?range:priority==Priority::Balanced?.65*angular+.35*range/(range+30):angular;
+  if(candidate.id==target_)score*=.94;
+  if(candidate.id==target_&&candidate.point==point_)score*=.97;
+  score+=std::hypot(yaw,pitch)*1e-8;
   if(score<best_score){best_score=score;best=&candidate;}
  }
  if(!best){reset();return {};}
- if(target_!=best->id){reset();target_=best->id;}
+ if(target_!=best->id||point_!=best->point){reset();target_=best->id;point_=best->point;}
  bool instant=smooth<=1.0001f;if(instant){remainder_x_=0;remainder_y_=0;}
  double alpha=1;
  double aim_x=best->x+best->lead_x,aim_y=best->y+best->lead_y,aim_z=best->z+best->lead_z;if(!std::isfinite(aim_x)||!std::isfinite(aim_y)||!std::isfinite(aim_z)||aim_z>=-.001){reset();return {};}
- double yaw=std::atan2(best->x,-best->z)*degrees;
+ double yaw=std::atan2(aim_x,-aim_z)*degrees;
  double pitch=std::atan2(aim_y,std::hypot(aim_x,aim_z))*degrees;
  double error=std::hypot(yaw,pitch);double speed=3000.0/std::clamp((double)smooth,2.,10.);if(!instant&&error>1e-8)alpha=std::min(1.,speed*std::clamp((double)dt,0.,.1)/error);if(!std::isfinite(gain_x)||!std::isfinite(gain_y)||std::abs(gain_x)<.00001||std::abs(gain_y)<.00001){reset();return {};}
- double x=yaw/gain_x*alpha+remainder_x_;double y=-pitch/gain_y*alpha+remainder_y_;
+ double yaw_step=std::clamp(yaw*alpha,-45.,45.),pitch_step=std::clamp(pitch*alpha,-20.,20.);
+ double x=yaw_step/gain_x+remainder_x_;double y=-pitch_step/gain_y+remainder_y_;
+ if(!std::isfinite(x)||!std::isfinite(y)||std::abs(x)>1000000||std::abs(y)>1000000){reset();return {};}
  Motion motion{static_cast<long>(std::lround(x)),static_cast<long>(std::lround(y)),best->id};
  remainder_x_=x-motion.dx;remainder_y_=y-motion.dy;return motion;
 }
 bool should_run(bool enabled,bool menu,bool foreground,bool held,bool hidden_cursor,bool always){return enabled&&!menu&&foreground&&(held||always)&&hidden_cursor;}
+Motion bound_input(Motion motion,double base_gain){if(!std::isfinite(base_gain)||base_gain<.0001)return {};long x=static_cast<long>(std::floor(45/base_gain)),y=static_cast<long>(std::floor(20/base_gain));motion.dx=std::clamp(motion.dx,-x,x);motion.dy=std::clamp(motion.dy,-y,y);return motion;}
+std::array<double,2> current_gain(){return {debug_gain_x.load(std::memory_order_relaxed),debug_gain_y.load(std::memory_order_relaxed)};}
 void update(const std::vector<Candidate>& candidates) {
  using namespace client_gui::detail;
  static Controller controller;
  CURSORINFO cursor{sizeof(CURSORINFO)};
  bool hidden=GetCursorInfo(&cursor)&&!(cursor.flags&CURSOR_SHOWING);
- if(!should_run(aim_on,menu_open.load(),game_window&&GetForegroundWindow()==game_window,(GetAsyncKeyState(VK_RBUTTON)&0x8000)!=0,hidden,aim_always)){controller.reset();control.pending=false;control.step_time=0;return;}
+ if(freecam::active.load()||!should_run(aim_on,menu_open.load(),game_window&&GetForegroundWindow()==game_window,(GetAsyncKeyState(VK_RBUTTON)&0x8000)!=0,hidden,aim_always)){controller.reset();control.pending=false;control.step_time=0;return;}
  if(!control.ready){controller.reset();return;}
  if(control.pending)return;double now=GetTickCount64()*.001;float step_dt=control.step_time?static_cast<float>(std::clamp(now-control.step_time,.001,.1)):ImGui::GetIO().DeltaTime;control.step_time=now;
- Motion motion=controller.step(candidates,aim_fov,aim_smooth,step_dt,control.gain_x,control.invert?-control.gain_y:control.gain_y);
+ Motion motion=controller.step(candidates,aim_fov,aim_smooth,step_dt,control.gain_x,control.invert?-control.gain_y:control.gain_y,static_cast<Priority>(std::clamp(aim_priority,0,2)));
+ motion=bound_input(motion,control.base);
  if(!motion.dx&&!motion.dy)return;
  INPUT input{};input.type=INPUT_MOUSE;input.mi.dx=motion.dx;input.mi.dy=motion.dy;input.mi.dwFlags=MOUSEEVENTF_MOVE;
  if(SendInput(1,&input,sizeof(input))!=1){unsigned error=GetLastError();input_error.store(error?error:1);controller.reset();}

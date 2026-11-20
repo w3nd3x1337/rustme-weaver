@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -32,12 +33,13 @@ namespace RustmeSnapshotEsp
         public string metabolismHolderKlass, metabolismStateKlass, metabolismKlass;
         public string appKlass,settingsKlass,mainSettingsKlass,keyCategoryKlass,keyNodeKlass,keyBindingKlass,fireHolderKlass,fireProfileKlass,networkInfoKlass;
         public string guiContainerKlass,chatKlass,generalSettingsKlass,floatNodeKlass,boxedFloatKlass,booleanNodeKlass,boxedBooleanKlass;
+        public string itemStackKlass,nbtCompoundKlass,nbtMapKlass,nbtStringKlass,nbtIntKlass,resourceLocationKlass,spriteKlass,spriteHolderKlass,linkedEntryKlass;
         public int arrayListSize;
         public int arrayListData;
         public string sourceDump;
     }
 
-    public sealed class ClassTemplate { public string key; public string name; public int? statusBack; public string fieldBytes; }
+    public sealed class ClassTemplate { public string key; public string name; public int? statusBack; public int? fieldCount; public string fieldBytes; }
     public sealed class BindingTemplate { public string sourceDump; public uint jvmTimestamp; public int jvmSize; public string constantPoolVtableRva; public ClassTemplate[] classes; public int arrayListSize; public int arrayListData; }
 
     internal static class Native
@@ -96,6 +98,86 @@ namespace RustmeSnapshotEsp
         public void Dispose() { if (handle != IntPtr.Zero) { Native.CloseHandle(handle); handle = IntPtr.Zero; } }
     }
 
+// Снятие карты "имя иконки -> страница атласа и UV" из памяти игры (из EspClient.cs).
+// Запускается один раз при каждом старте, результат пишется в icons.txt.
+
+    // Иконки предметов в ресурсах игры зашифрованы, но в памяти они уже распакованы в атласы.
+    // Карта "имя иконки -> страница атласа и UV" снимается один раз за запуск игры: клиент
+    // держит её в LinkedHashMap, где ключ — ResourceLocation, а значение — спрайт с UV.
+    internal static class Icons
+    {
+        private static ulong Number(string text) { return Convert.ToUInt64(text.Substring(2), 16); }
+
+        private static string Text(Memory m, ulong str)
+        {
+            try {
+                if (m.Read(str + 0x10, 1)[0] != 0) return null;
+                ulong bytes = m.Oop(str + 0x14);
+                uint count = m.U32(bytes + 12);
+                if (count == 0 || count > 256) return null;
+                return System.Text.Encoding.ASCII.GetString(m.Read(bytes + 16, (int)count));
+            } catch { return null; }
+        }
+
+        internal static void Write(string dir, SessionConfig config)
+        {
+            string file = Path.Combine(dir, "icons.txt");
+            string header = "WEAVER_ICONS 1 " + config.processId + " " + config.processStartUtcTicks;
+            // Атлас пополняется по мере загрузки иконок, поэтому карта снимается заново при каждом запуске.
+            ulong entryKlass = Number(config.linkedEntryKlass), locationKlass = Number(config.resourceLocationKlass), spriteKlass = Number(config.spriteKlass), holderKlass = Number(config.spriteHolderKlass);
+            ulong klassBase = Number(config.klassBase);
+            int klassShift = config.klassShift;
+            uint tag = (uint)((entryKlass - klassBase) >> klassShift);
+            const string prefix = "textures/gui/icons/";
+            SortedDictionary<string, string> rows = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            using (Memory memory = new Memory(config.processId, config.oopShift)) {
+                Func<ulong, ulong> klass = obj => klassBase + ((ulong)memory.U32(obj + 8) << klassShift);
+                foreach (Native.MemoryInfo region in memory.Regions()) {
+                    for (ulong offset = 0; offset < region.regionSize; offset += 4 * 1024 * 1024) {
+                        int size = (int)Math.Min(4UL * 1024 * 1024, region.regionSize - offset);
+                        byte[] data;
+                        try { data = memory.Read(region.baseAddress + offset, size); } catch { continue; }
+                        for (int i = 0; i + 40 <= data.Length; i += 8) {
+                            if (BitConverter.ToUInt32(data, i + 8) != tag) continue;
+                            ulong node = region.baseAddress + offset + (ulong)i;
+                            try {
+                                ulong key = memory.Oop(node + 0x10), holder = memory.Oop(node + 0x14);
+                                if (key == 0 || holder == 0 || klass(key) != locationKlass || klass(holder) != holderKlass) continue;
+                                ulong value = memory.Oop(holder + 0xC);
+                                if (value == 0 || klass(value) != spriteKlass) continue;
+                                string path = Text(memory, memory.Oop(key + 0x10));
+                                if (path == null || !path.StartsWith(prefix, StringComparison.Ordinal) || !path.EndsWith(".png", StringComparison.Ordinal)) continue;
+                                string name = path.Substring(prefix.Length, path.Length - prefix.Length - 4);
+                                if (name.Length == 0 || name.Length > 64 || !name.All(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) continue;
+                                uint atlas = memory.U32(value + 0xC);
+                                if (atlas == 0 || atlas > 100000) continue;
+                                float[] uv = { BitConverter.ToSingle(memory.Read(value + 0x18, 4), 0), BitConverter.ToSingle(memory.Read(value + 0x14, 4), 0), BitConverter.ToSingle(memory.Read(value + 0x1C, 4), 0), BitConverter.ToSingle(memory.Read(value + 0x10, 4), 0) };
+                                if (uv.Any(v => !Projection.Finite(v) || v < 0 || v > 1)) continue;
+                                // Пара по оси: первый и последний float — U, средние два — V.
+                                // Такой же порядок был в прошлой сборке клиента; ячейка атласа квадратная,
+                                // поэтому по размаху верную разбивку не отличить, роли полей фиксированы.
+                                float u0 = Math.Min(uv[0], uv[2]), u1 = Math.Max(uv[0], uv[2]);
+                                float v0 = Math.Min(uv[1], uv[3]), v1 = Math.Max(uv[1], uv[3]);
+                                // Ячейка атласа квадратная: сильно разные размахи означают, что поля
+                                // сдвинулись после обновления клиента, и такую строку лучше не писать.
+                                if (Math.Abs((u1 - u0) - (v1 - v0)) > 0.02f || u1 - u0 > 0.5f) continue;
+                                if (u1 - u0 <= 0 || v1 - v0 <= 0) continue;
+                                rows[name] = atlas.ToString(CultureInfo.InvariantCulture) + " " +
+                                    u0.ToString("0.#######", CultureInfo.InvariantCulture) + " " + v0.ToString("0.#######", CultureInfo.InvariantCulture) + " " +
+                                    u1.ToString("0.#######", CultureInfo.InvariantCulture) + " " + v1.ToString("0.#######", CultureInfo.InvariantCulture);
+                            } catch { }
+                        }
+                    }
+                }
+            }
+            StringBuilder output = new StringBuilder();
+            output.Append(header).Append('\n');
+            foreach (var row in rows) output.Append(row.Key).Append(' ').Append(row.Value).Append('\n');
+            File.WriteAllText(file, output.ToString(), new UTF8Encoding(false));
+        }
+    }
+
+
     internal static class Binding
     {
         private static void Log(string dir, string message) { File.AppendAllText(Path.Combine(dir, "binding-log.txt"), DateTime.UtcNow.ToString("o") + " " + message + Environment.NewLine); }
@@ -120,10 +202,32 @@ namespace RustmeSnapshotEsp
         private static bool FieldsMatch(Memory m, ulong klass, ClassTemplate target)
         {
             if (target.fieldBytes == null) return true;
-            if (!target.statusBack.HasValue || target.statusBack.Value < 0) return false;
             byte[] expected = Convert.FromBase64String(target.fieldBytes);
             ulong status = m.U64(klass + 0x140);
-            return status >= (ulong)target.statusBack.Value && m.Read(status - (ulong)target.statusBack.Value, expected.Length).SequenceEqual(expected);
+            if (!target.fieldCount.HasValue || m.U32(status) != target.fieldCount.Value) return false;
+            if (target.statusBack.HasValue) {
+                try {
+                    long address = checked((long)status - target.statusBack.Value);
+                    if (address > 0 && m.Read((ulong)address, expected.Length).SequenceEqual(expected)) return true;
+                } catch { }
+            }
+            Native.MemoryInfo region = m.Regions().FirstOrDefault(r => status >= r.baseAddress && status < r.baseAddress + r.regionSize);
+            if (region.regionSize == 0 || region.regionSize > 256UL * 1024 * 1024) return false;
+            for (ulong offset = 0; offset < region.regionSize; offset += 2 * 1024 * 1024) {
+                int size = (int)Math.Min(2UL * 1024 * 1024 + (ulong)expected.Length - 1, region.regionSize - offset);
+                byte[] data;
+                try { data = m.Read(region.baseAddress + offset, size); } catch { continue; }
+                int at = 0;
+                while (at <= data.Length - expected.Length) {
+                    at = Array.IndexOf(data, expected[0], at);
+                    if (at < 0 || at > data.Length - expected.Length) break;
+                    bool match = true;
+                    for (int i = 1; i < expected.Length; i++) if (data[at+i] != expected[i]) { match = false; break; }
+                    if (match) return true;
+                    at++;
+                }
+            }
+            return false;
         }
         internal static SessionConfig Ensure(string dir, JavaScriptSerializer json)
         {
@@ -135,7 +239,7 @@ namespace RustmeSnapshotEsp
                 if (File.Exists(sessionFile)) {
                     try {
                         SessionConfig cached = json.Deserialize<SessionConfig>(File.ReadAllText(sessionFile));
-                        if (cached.processId == process.Id && cached.processStartUtcTicks == start && !string.IsNullOrEmpty(cached.stringKlass) && !string.IsNullOrEmpty(cached.profileKlass) && !string.IsNullOrEmpty(cached.metabolismKlass) && !string.IsNullOrEmpty(cached.fireProfileKlass) && !string.IsNullOrEmpty(cached.guiContainerKlass)&&!string.IsNullOrEmpty(cached.chatKlass)) return cached;
+                        if (cached.sourceDump == json.Deserialize<BindingTemplate>(File.ReadAllText(Path.Combine(dir, "binding-template.json"))).sourceDump && cached.processId == process.Id && cached.processStartUtcTicks == start && !string.IsNullOrEmpty(cached.spriteKlass)&& !string.IsNullOrEmpty(cached.itemStackKlass)&& !string.IsNullOrEmpty(cached.stringKlass) && !string.IsNullOrEmpty(cached.profileKlass) && !string.IsNullOrEmpty(cached.metabolismKlass) && !string.IsNullOrEmpty(cached.fireProfileKlass) && !string.IsNullOrEmpty(cached.guiContainerKlass)&&!string.IsNullOrEmpty(cached.chatKlass)) return cached;
                     } catch { }
                 }
                 BindingTemplate template = json.Deserialize<BindingTemplate>(File.ReadAllText(Path.Combine(dir, "binding-template.json")));
@@ -194,10 +298,10 @@ namespace RustmeSnapshotEsp
                         if (shifted > found["classKlass"]) continue;
                         ulong candidateBase = found["classKlass"] - shifted;
                         bool valid = true;
-                        foreach (ulong offset in new ulong[] { 0x70, 0x78, 0x80 }) {
+                        foreach (ulong offset in new ulong[] { 0x7C, 0x74, 0x70 }) {
                             try {
                                 ulong raw = memory.U32(cameraMirror + offset), obj = raw << os;
-                                ulong expected = found[offset == 0x80 ? "directIntBufferKlass" : "directFloatBufferKlass"];
+                                ulong expected = found[offset == 0x70 ? "directIntBufferKlass" : "directFloatBufferKlass"];
                                 if (raw == 0 || candidateBase + ((ulong)memory.U32(obj + 8) << ks) != expected) valid = false;
                             } catch { valid = false; }
                         }
@@ -206,6 +310,7 @@ namespace RustmeSnapshotEsp
                     if (matches != 1) throw new InvalidDataException("Не удалось однозначно определить сжатые ссылки; ненулевая база oop не поддерживается");
                     Func<string, string> address = key => "0x" + found[key].ToString("X");
                     SessionConfig config = new SessionConfig { processId = process.Id, processStartUtcTicks = start, sourceDump = template.sourceDump,
+                        itemStackKlass=address("itemStackKlass"),nbtCompoundKlass=address("nbtCompoundKlass"),nbtMapKlass=address("nbtMapKlass"),nbtStringKlass=address("nbtStringKlass"),nbtIntKlass=address("nbtIntKlass"),resourceLocationKlass=address("resourceLocationKlass"),spriteKlass=address("spriteKlass"),spriteHolderKlass=address("spriteHolderKlass"),linkedEntryKlass=address("linkedEntryKlass"),
                         minecraftKlass = address("minecraftKlass"), cameraKlass = address("cameraKlass"), klassBase = "0x" + klassBase.ToString("X"), klassShift = klassShift, oopShift = oopShift,
                         chatKlass=address("chatKlass"),generalSettingsKlass=address("generalSettingsKlass"),floatNodeKlass=address("floatNodeKlass"),boxedFloatKlass=address("boxedFloatKlass"),booleanNodeKlass=address("booleanNodeKlass"),boxedBooleanKlass=address("boxedBooleanKlass"),guiContainerKlass = address("guiContainerKlass"), appKlass = address("appKlass"), settingsKlass = address("settingsKlass"), mainSettingsKlass = address("mainSettingsKlass"), keyCategoryKlass = address("keyCategoryKlass"), keyNodeKlass = address("keyNodeKlass"), keyBindingKlass = address("keyBindingKlass"), fireHolderKlass = address("fireHolderKlass"), fireProfileKlass = address("fireProfileKlass"), networkInfoKlass = address("networkInfoKlass"), metabolismHolderKlass = address("metabolismHolderKlass"), metabolismStateKlass = address("metabolismStateKlass"), metabolismKlass = address("metabolismKlass"), stringKlass = address("stringKlass"), profileKlass = address("profileKlass"), arrayListKlass = address("arrayListKlass"), boundsKlass = address("boundsKlass"), renderManagerKlass = address("renderManagerKlass"), directFloatBufferKlass = address("directFloatBufferKlass"), directIntBufferKlass = address("directIntBufferKlass"), entityBaseKlass = address("entityBaseKlass"), arrayListSize = template.arrayListSize, arrayListData = template.arrayListData };
                     File.WriteAllText(sessionFile, json.Serialize(config));
@@ -532,7 +637,7 @@ namespace RustmeSnapshotEsp
                     Console.WriteLine("PASS"); return 0;
                 }
                 SessionConfig config = Binding.Ensure(dir, json);
-                if (args.Contains("--bind")) { Console.WriteLine(json.Serialize(config)); return 0; }
+                if (args.Contains("--bind")) { Icons.Write(dir,config);Console.WriteLine(json.Serialize(config)); return 0; }
                 using (Reader reader = new Reader(config)) {
                     if (args.Contains("--controls")) {File.WriteAllText(Path.Combine(dir,"controls-snapshot.json"),json.Serialize(reader.ControlsSnapshot()));return 0;}
                     if (args.Contains("--probe")) { Console.WriteLine(json.Serialize(reader.Sample(false, false))); return 0; }

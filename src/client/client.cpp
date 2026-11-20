@@ -1,3 +1,4 @@
+#include "client/modules/movement/freecam.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "client/client.hpp"
@@ -39,9 +40,10 @@ void save_status(const std::string& error = {}) {
          << ",\"failed\":" << (frame?frame->failed:0) << ",\"renderedLastFrame\":" << rendered_last_frame.load() << ",\"swapCalls\":" << swap_count.load()
          << ",\"translateCalls\":" << translate_count.load() << ",\"axis\":" << preferred_axis.load()
          << ",\"chatOpen\":"<<(frame&&frame->hud.chat_open?"true":"false")<<",\"inputSettingsValid\":"<<(frame&&frame->input_valid?"true":"false")<<",\"recoilProfilePatched\":"<<(client_gui::detail::recoil_ready.load()?"true":"false")<<",\"fullbrightLightmapReady\":"<<(client_gui::detail::fullbright_ready.load()?"true":"false")
+         << ",\"freecamActive\":"<<(client_gui::freecam::active.load()?"true":"false")
          << ",\"movementBindingsValid\":"<<(movement_bindings_valid()?"true":"false")<<",\"movementOverrideActive\":"<<(movement_override_active()?"true":"false")<<",\"projectileProfileValid\":"<<(frame&&frame->ballistics.valid?"true":"false")<<",\"pingValid\":"<<(frame&&frame->ballistics.ping_valid?"true":"false")<<",\"projectileSpeedPerTick\":"<<(frame&&frame->ballistics.valid?frame->ballistics.speed_per_tick:0)<<",\"pingMs\":"<<(frame&&frame->ballistics.ping_valid?frame->ballistics.ping_ms:0)<<",\"pingMeasured\":"<<(frame&&frame->ballistics.ping_valid&&frame->ballistics.measured_ping?"true":"false")
          << ",\"metabolismValid\":"<<(frame&&frame->hud.status.valid?"true":"false")<<",\"handsPasses\":"<<client_gui::hands::passes()<<",\"hurtCancellations\":"<<hurt_cancel_count()
-         << ",\"aimInputError\":"<<client_gui::aim::last_error()<< ",\"guiReady\":" << (client_gui::ready()?"true":"false") << ",\"guiOpen\":" << (client_gui::is_open()?"true":"false") << ",\"espBind\":" << client_gui::esp_bind() << ",\"error\":\"";
+         << ",\"aimInputError\":"<<client_gui::aim::last_error()<< ",\"aimDepthReady\":"<<(aim_depth_ready()?"true":"false")<<",\"aimVisiblePoints\":"<<aim_visible_points()<<",\"aimGainX\":"<<client_gui::aim::current_gain()[0]<<",\"aimGainY\":"<<client_gui::aim::current_gain()[1]<<",\"guiReady\":" << (client_gui::ready()?"true":"false") << ",\"guiOpen\":" << (client_gui::is_open()?"true":"false") << ",\"espBind\":" << client_gui::esp_bind() << ",\"error\":\"";
     for (char c : error) { if (c == '"' || c == '\\') file << '\\'; if (static_cast<unsigned char>(c) >= 32) file << c; }
     file << "\"}";
 }
@@ -49,7 +51,7 @@ void save_status(const std::string& error = {}) {
 DWORD WINAPI worker(void*) {
     try {
         load_session();
-        std::atomic_store(&latest_frame, sample());
+        std::atomic_store(&latest_frame, std::shared_ptr<const Frame>{});
         latency::start();client_gui::screen_walk::set_bridge(&update_screen_walk);install_hooks();
         log_line("hooks enabled");
         ULONGLONG last_status = 0;

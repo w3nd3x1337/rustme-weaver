@@ -1,8 +1,10 @@
+#include "client/modules/movement/freecam.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "client/ui/Menu/guiState.hpp"
 #include "client/render/renderer.hpp"
 #include "client/render/layers.hpp"
+#include "client/modules/visuals/item_icons.hpp"
 #include "client/modules/visuals/fullbright.hpp"
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_opengl3.h"
@@ -86,7 +88,7 @@ void end_frame() {
 }
 void shutdown() {
     if (!initialized.load() || game_context != wglGetCurrentContext()) return;
-    screen_walk::release();fullbright::shutdown();release_arrow_texture();hands::shutdown();detach_input(); save_config();
+    freecam::reset();items::release();screen_walk::release();fullbright::shutdown();release_arrow_texture();hands::shutdown();detach_input(); save_config();
     ImGui::SetCurrentContext(imgui_context);
     release_layers();ImGui_ImplOpenGL3_Shutdown(); ImGui_ImplWin32_Shutdown(); ImGui::DestroyContext(imgui_context);
     lunaris::ttf::release();weaver_lunaris::reset_capture();

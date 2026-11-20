@@ -1,0 +1,21 @@
+#pragma once
+#include <cstdint>
+#include <vector>
+#include <array>
+namespace client_gui::aim {
+struct Candidate {std::uintptr_t id{};double x{},y{},z{};bool visible{};double lead_x{},lead_y{},lead_z{};};
+struct Motion {long dx{},dy{};std::uintptr_t target{};};
+class Controller {
+    std::uintptr_t target_{};
+    double remainder_x_{},remainder_y_{};
+public:
+    Motion step(const std::vector<Candidate>&,float fov,float smooth,float dt,double gain_x=.15,double gain_y=.15);
+    void reset();
+};
+bool should_run(bool enabled,bool menu,bool foreground,bool held,bool hidden_cursor,bool always=false);
+float fov_radius(float fov,float vertical_scale,float height);
+void draw_fov(const std::array<double,16>& projection);
+void configure_control(float sensitivity,float base_fov,bool invert,const std::array<double,16>& view,const std::array<double,16>& projection,bool valid=true);
+void update(const std::vector<Candidate>&);
+unsigned last_error();
+}

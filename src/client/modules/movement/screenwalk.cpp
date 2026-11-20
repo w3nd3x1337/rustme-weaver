@@ -1,4 +1,5 @@
 #include "client/modules/movement/screenwalk.hpp"
+#include "client/modules/movement/freecam.hpp"
 #include "client/ui/Menu/guiState.hpp"
 #include "api/managers/binds/bindManager.hpp"
 #include <atomic>
@@ -10,6 +11,7 @@ void set_bridge(Bridge value){bridge=value;}
 void update(){using namespace detail;bool capturing=lunaris::binds::captureTarget()!=nullptr||lunaris::binds::captureSetting()!=nullptr;pass_keys.store(screen_walk_on&&menu_open.load()&&!capturing&&!ImGui::GetIO().WantTextInput);if(!bridge)return;bridge(menu_open.load(),ImGui::GetIO().WantTextInput,lunaris::binds::captureTarget()!=nullptr||lunaris::binds::captureSetting()!=nullptr,game_window&&GetForegroundWindow()==game_window);}
 void release(){pass_keys.store(false);if(bridge)bridge(false,true,true,false);}
 void set_keys(const std::array<int,7>& values){for(unsigned i=0;i<7;++i)keys[i].store(values[i]);}
+std::array<int,7> current_keys(){std::array<int,7> result{};for(unsigned i=0;i<7;++i)result[i]=keys[i].load();return result;}
 bool movement_key(int vk){for(auto& key:keys){int value=key.load();if(vk==value||vk==VK_SHIFT&&(value==VK_LSHIFT||value==VK_RSHIFT)||vk==VK_CONTROL&&(value==VK_LCONTROL||value==VK_RCONTROL)||vk==VK_MENU&&(value==VK_LMENU||value==VK_RMENU))return true;}return false;}
-bool forward_keyboard(){return pass_keys.load()&&detail::menu_open.load();}
+bool forward_keyboard(){return pass_keys.load()&&detail::menu_open.load()&&!freecam::active.load();}
 }

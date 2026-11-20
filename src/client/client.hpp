@@ -11,7 +11,7 @@
 namespace internal_client {
 using Address=uintptr_t;
 struct Vec3 { double x{}, y{}, z{}; };
-struct Entity { Address address{}; Vec3 min, max; std::string name; };
+struct Entity { Address address{}; Vec3 min, max; std::string name,item; int ammo{-1}; };
 struct Frame {
     std::array<Vec3, 2> origins;
     std::vector<Entity> entities;
@@ -21,12 +21,15 @@ struct Frame {
     std::array<int,4> viewport{};
     Address world{};
     bool camera_valid{};
+    Address camera_view_buffer{};
+    bool screen_open{};
     client_gui::display::Data hud;
     bool input_valid{};float mouse_sensitivity=.5f,base_fov=90;bool invert_mouse{};
     ULONGLONG sample_tick{};client_gui::prediction::Ballistics ballistics;
 };
 struct Session {
     DWORD pid{};
+    Address item_stack{},nbt_compound{},nbt_map{},nbt_string{},nbt_int{};
     Address minecraft{}, klass_base{}, array_list{}, bounds{}, renderer{}, entity_base{};
     unsigned klass_shift{}, oop_shift{}, list_size{}, list_data{};
     Address camera{},direct_float{},direct_int{},string_class{},profile_class{};
