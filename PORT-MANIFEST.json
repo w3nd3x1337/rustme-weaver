@@ -1,0 +1,163 @@
+{
+  "source": "Lunaris-MCBE-main.zip",
+  "exact": [
+    {
+      "file": "client/ui/Menu/widgets.cpp",
+      "sourceSha256": "7514ec6bf6ff5f6b64cf1cbd187ad490d871c69258723f92309191021533f1b5",
+      "portedSha256": "7514ec6bf6ff5f6b64cf1cbd187ad490d871c69258723f92309191021533f1b5"
+    },
+    {
+      "file": "client/ui/Menu/widgets.hpp",
+      "sourceSha256": "08e1300ae1abe7620cfb26e94f83f2e2e545bdbb799e2e5ed20782327cf55770",
+      "portedSha256": "08e1300ae1abe7620cfb26e94f83f2e2e545bdbb799e2e5ed20782327cf55770"
+    },
+    {
+      "file": "client/render/ttf_font.cpp",
+      "sourceSha256": "f25a1456e21760f656cd1052fd5d35d73492d677465b3fdfb6aa03cc30e43fe5",
+      "portedSha256": "f25a1456e21760f656cd1052fd5d35d73492d677465b3fdfb6aa03cc30e43fe5"
+    },
+    {
+      "file": "client/render/ttf_font.hpp",
+      "sourceSha256": "5a1c6f92c3ffd9ae22ed1824b1f4416fe0dd25e8530473a6cf70d3ad257a92ba",
+      "portedSha256": "5a1c6f92c3ffd9ae22ed1824b1f4416fe0dd25e8530473a6cf70d3ad257a92ba"
+    },
+    {
+      "file": "client/render/icon_font.hpp",
+      "sourceSha256": "cdd4c3750b54d50f2c14179170b05fae8a4512d08b7e7d7e93b09b138b8a3824",
+      "portedSha256": "cdd4c3750b54d50f2c14179170b05fae8a4512d08b7e7d7e93b09b138b8a3824"
+    },
+    {
+      "file": "client/ui/Menu/clickgui.hpp",
+      "sourceSha256": "b47babc8f9c74e8ff505281c7ea37ab4dde44b5baa1006f83288bb4b62f00a78",
+      "portedSha256": "b47babc8f9c74e8ff505281c7ea37ab4dde44b5baa1006f83288bb4b62f00a78"
+    },
+    {
+      "file": "util/color/colorUtil.hpp",
+      "sourceSha256": "35c7c67c89921e01027fba64a450378dcb113fd4b3f52e648037bd2a50c256af",
+      "portedSha256": "35c7c67c89921e01027fba64a450378dcb113fd4b3f52e648037bd2a50c256af"
+    },
+    {
+      "file": "util/color/themeUtil.cpp",
+      "sourceSha256": "1d4e5e41db9e78dbcb5fa1df3ccab9bdb4ecd9eb8623b98a19e6d65dade78985",
+      "portedSha256": "1d4e5e41db9e78dbcb5fa1df3ccab9bdb4ecd9eb8623b98a19e6d65dade78985"
+    },
+    {
+      "file": "util/color/themeUtil.hpp",
+      "sourceSha256": "d5d81bdf280d6864cd11efa2a6fc7cb0ed576e01218334deac3e1c27d1b351db",
+      "portedSha256": "d5d81bdf280d6864cd11efa2a6fc7cb0ed576e01218334deac3e1c27d1b351db"
+    }
+  ],
+  "fonts": [
+    {
+      "file": "Cabin-Italic-TTF.ttf",
+      "sourceSha256": "2f5aa3f8080ba2c599219deef1769151b2252bbcf74b7411dbb1401de9ef3cda",
+      "portedSha256": "2f5aa3f8080ba2c599219deef1769151b2252bbcf74b7411dbb1401de9ef3cda"
+    },
+    {
+      "file": "lunaris_icons.ttf",
+      "sourceSha256": "903f18aba584fd50f17b93c6633406809a713c8d8ae8f6234bb5225d77163978",
+      "portedSha256": "903f18aba584fd50f17b93c6633406809a713c8d8ae8f6234bb5225d77163978"
+    },
+    {
+      "file": "Sanomat SansBold.otf",
+      "sourceSha256": "bfa0bfbf3c90c0d5e2c1f28e479a3d5012f24d4d2e4a1f18e5244499180272e8",
+      "portedSha256": "bfa0bfbf3c90c0d5e2c1f28e479a3d5012f24d4d2e4a1f18e5244499180272e8"
+    }
+  ],
+  "adapted": [
+    "clickgui.cpp: empty-category label retained from weaver request",
+    "bindManager.cpp: Win32 input adapter and wheel support",
+    "Module: virtual state adapter and atomic key storage",
+    "assets and logger: weaver paths and diagnostics",
+    "renderer: OpenGL3 integration; original DirectWrite raster/bake unchanged",
+    "Display HUD rendering copied from Lunaris, Java data adapter; Potions replaced by real RustMe metabolism Status",
+    "Zoom controller copied from Lunaris with OpenGL perspective hooks",
+    "ShaderHands shader algorithms GLSL450/Vulkan -> GLSL130/OpenGL, native depth mask",
+    "NoRender hurt-camera conjugation cancellation guarded by unchanged modelview matrix",
+    "Hands: alpha-test isolation, per-pass clears, single main-window pass and history reset",
+    "ESP/aim: prefer captured interpolated model transforms",
+    "Status uses shared Keybinds renderer with active metric rows",
+    "Aim: instant Smooth=1, sticky valid target, draw FOV and always/RMB settings",
+    "Delete clears SCM capture binding; NoRecoil marked unavailable",
+    "ScreenWalk: typed Java KeyBinding state adapter, scoped GUI/container input and release guards",
+    "Four independent HUD metric-size values with V4 migration",
+    "Predictive aim: measured world velocity, manual lead time, active FireProfile model and game/ICMP RTT",
+    "Headless GUI --verify path without screenshots",
+    "Explicit Esp/Fov/Arrows/Hud layers rendered before ImGui windows",
+    "Chat detection and independent Status sampling; chat-only previews and dragging",
+    "Native sensitivity/FOV-aware angular-rate aiming, Smooth 1..10, pitch-only prediction",
+    "Active-profile NoRecoil and restorable standard-lightmap FullBright"
+  ],
+  "arrowsFound": false,
+  "update": "2026-11-20",
+  "tracerFound": false,
+  "display": [
+    "Watermark",
+    "Keybinds",
+    "TargetHUD",
+    "Status"
+  ],
+  "noRecoil": "Implemented active-profile modifier patch and guarded restoration; live firing not validated",
+  "shaderHandsSource": "ShaderHands_bundle_20261119_234205.rar",
+  "additionalFiles": [
+    {
+      "file": "src/lunaris/client/ui/hud/style.cpp",
+      "sha256": "4c923d644e92b583383cbe59983b7496c637d7db1e2fd533e789191edbcf94d9"
+    },
+    {
+      "file": "src/lunaris/client/ui/hud/impl/watermark.cpp",
+      "sha256": "be25c1c1b31a97b37e5ff4b0f65b5b9824959476b797052e36000ee26e60f501"
+    },
+    {
+      "file": "src/lunaris/client/ui/hud/impl/keybinds.cpp",
+      "sha256": "d84d5bd486c24e879618ad80073e02f47b2fe55d9ac7d15f2f87d2a35c518ffd"
+    },
+    {
+      "file": "src/lunaris/client/ui/hud/impl/targethud.cpp",
+      "sha256": "389558fd59f34826ee5b81459b8b49626a97f98012b0450ec75d37f35ee372b6"
+    },
+    {
+      "file": "src/lunaris/util/render/zoom.hpp",
+      "sha256": "13c7501bb81ee4edbcf4f336b4b474cc5559f713f569a7d32868c1dce7e836ec"
+    },
+    {
+      "file": "src/client/modules/visuals/handsShaders.hpp",
+      "sha256": "37b81fc224c188c22df207aaa882eeee8faad31f2ac5908d65fe3234b329a1be"
+    },
+    {
+      "file": "src/client/modules/movement/screenwalk.cpp",
+      "sha256": "b25d2c8f89c6badd3ef4fb05b9ec6a6266bac5bd5cde0e1c001ae11cf658f3c9"
+    },
+    {
+      "file": "src/client/modules/combat/prediction.cpp",
+      "sha256": "f9394d7900d9b1c8e507a296b5eb120b802b93037439243fbf64709ded3ad35d"
+    },
+    {
+      "file": "src/client/game/latency.cpp",
+      "sha256": "d8ff4ffbf0e30c8aeba7759b13e7479c0c7dba427f51343b9cf9fac9cf52dfc7"
+    },
+    {
+      "file": "src/client/render/layers.cpp",
+      "sha256": "a980f51b2a83748e80806849f5cfa143f80a42dd372768516cfb794223a9d55a"
+    },
+    {
+      "file": "src/client/modules/visuals/fullbright.cpp",
+      "sha256": "48e37affd5586b1ae65b93271e621c8065adb9f9d23345bea67f0ad675552fd9"
+    }
+  ],
+  "fixVersion": "2026-11-20-Fixes",
+  "arrowTexture": {
+    "source": "Downloads/triangle.png",
+    "file": "assets/textures/triangle.png",
+    "sha256": "ae9db6e9aeeb2f95dcaf2ca7d8bff30ecf050d7370f58176609e43567601c4fa"
+  },
+  "predictionVersion": "2026-11-20-ScreenWalk-Prediction",
+  "predictionModel": {
+    "tickHz": 20,
+    "latency": "full RTT",
+    "gravityCompensation": false,
+    "liveCalibration": false
+  },
+  "currentVersion": "2026-11-20-HudAim",
+  "silent": "Unavailable: per-shot direction hook not implemented"
+}

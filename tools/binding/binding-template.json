@@ -1,0 +1,196 @@
+{
+  "sourceDump": "rustme-31092-20261119-214928-33e6ab3e-1.dmp",
+  "jvmTimestamp": 1212217361,
+  "jvmSize": 35520512,
+  "constantPoolVtableRva": "0xD37D70",
+  "classes": [
+    {
+      "key": "minecraftKlass",
+      "name": "rustme/6192909708",
+      "statusBack": 544,
+      "fieldBytes": "FgIAAGIBERJpAgETEm0SBRQVEnECARYXEQIBGBl9GgIaGxJ1EgEcEnkCAR4ZDRIBHxJ9AgEgEoESASEShRIBIhKJAgEjEnEKASQSjRIBJSZdAgEnEpESASgSlQIBKRKZEgEqEp0CASsXGQIBLBKhEgUtLhKlEgEvEqkSBTAxEq0CATISsQIBMxK1AgE0Jl4SATUSuRIBNhk5EgE3Er0CATgZPQIBORLBARIBOhLFAQIBOxLJAQIBPBLNAQIBPRLRAQIBPiZfAgE/FyECAUAS1QECAUEZQQIBQiZgAgFDRHUKAUUZgRoCRkcS2QECAUgS3QECAUkZRQIBShLhAQIBSxLlAQIBTBLpAQIBTSZhAgFOEu0BAgFPUPEBEgFRUkkCAVMmYgIBVBlNAgFVJmMCAVYS9QESAVcZUQIBWBL5AQIBWRL9AQIBWhLBAhIBWyaJGgFcEsUCEgFdEskCAgFeEs0CEgFfEtECEgFgEtUCEgFhEtkCAgFiFykCAWMS3QICAWQS4QICAWUXMQIBZhLlAgIBZxmFCgFoEukCAgFpEu0CAgFqEvECAgFrEvUCEgFsEvkCAgFtJmQCAW4S/QICAW8SwQMCAXASxQMCAXEmZQIBchLJAxIBcyZmEgF0Es0DAgF1JmcCAXYS0QMCAXcmaEIBeBLVAwIBeRLZAwIBehJ5GgF7Et0DAgF8GVUCAX0S4QMCAX4ZWQIBAA=="
+    },
+    {
+      "key": "cameraKlass",
+      "name": "rustme/2405238529",
+      "statusBack": 64,
+      "fieldBytes": "NQAAAAsBBwiFCgEJCnEaAQsMdQoBDQp5GgEOCIkKAQ8KfRoBEAiNCgERCJEKARITgRoBFAiVCgEA"
+    },
+    {
+      "key": "classKlass",
+      "name": "java/lang/Class",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "arrayListKlass",
+      "name": "java/util/ArrayList",
+      "statusBack": 48,
+      "fieldBytes": "KAAAAAcB0APRA3kbAtMD1QM0gRsC1gMSD3EbASoPdRsBDg8VgQEzNBEDAQA="
+    },
+    {
+      "key": "boundsKlass",
+      "name": "rustme/49670958962666",
+      "statusBack": 40,
+      "fieldBytes": "IQAAAAcBCQoREgELChkSAQwKIRIBDQopEgEOCjESAQ8KORIBAA=="
+    },
+    {
+      "key": "renderManagerKlass",
+      "name": "rustme/374523302218162",
+      "statusBack": 128,
+      "fieldBytes": "cwAAABcBBwhFAgEJCkkCAQsMEQIBDQwZAgEODCECAQ8QTQIBEQwpAgESCEYCARMUDQIBFQwxAgEWF1ECARgZVQIBGhRBAgEbHFkSBR0eCEcCAR8ISAIBICFdEgEiDDkCASMkYQIBJRBlAgEmHGkSBScoKW0CAQA="
+    },
+    {
+      "key": "directFloatBufferKlass",
+      "name": "java/nio/DirectFloatBufferU",
+      "statusBack": 32,
+      "fieldBytes": "EwAAAAQBqiVxHQEGBzUTASQlctk+AQA="
+    },
+    {
+      "key": "directIntBufferKlass",
+      "name": "java/nio/DirectIntBufferU",
+      "statusBack": 32,
+      "fieldBytes": "EwAAAAQBqiVxHQEGBzUTASQlctk+AQA="
+    },
+    {
+      "key": "entityBaseKlass",
+      "name": "rustme/693552700591",
+      "statusBack": 544,
+      "fieldBytes": "FwIAAF8BGRoNAgEbHBECAR0e+QECAR8gGQIBISLRAhIBIxqZAgEkGp0CASUe+gECASYe+wECAScgIQIBKCApAgEpGqECASor1QISBSwtHvwBAgEuL6UCATAvqQIBMR79AQIBMi+pCgEzGq0CATQe/gECATUe/wECATYewAICATc4cRoFOTovsQIBOy+1AgE8OHUaBTk9IKEKAT4ewQICAT8auQIBQEF5GgFCIDECAUMgOQIBRC+9AgFFHsICAgFGHsMCAgFHHsQCAgFIHsUCAgFJIEECAUorfRoFS0wvwQECAU0vxQECAU5PgRoBUFHZAgIBUhrJAQIBU1TdAgIBVSBJAgFWIFECAVdY4QICAVkazQECAVoa0QECAVtUhRoBXF2JGgFeL9UBAgFfGtkBAgFgHsYCAgFhHscCAgFiIFkCAWMcYQIBZBrdAQIBZS/hAQIBZl3lAgIBZx7IAgIBaB7JAgIBaWrpAgIBaziNGgU5bBrlAQIBbU/tAgIBbh7KAgIBb3DxAgIBcR7LAgIBcnP1AgIBdCBpAgF1dvkCAgF3OJEaBXh5OJUaBXp7HHECAXx9/QICAX4geQIBfy/pAQIBgCCBAgGBHIkCAYIezAICAYMezQICAYSFwQMSBYaHL+0BAgGIGvEBAgGJOJkaBYqLHs4CAgGML/UBAgGNHJECAY4ezwICAY+QxQMCAZGSyQMSAZOUzQMCAQA="
+    },
+    {
+      "key": "worldBaseKlass",
+      "name": "rustme/264537972654",
+      "statusBack": 216,
+      "fieldBytes": "0AAAACgBFRYNAgEXGBkCARkaQRIFGxwdRRIBHh9JAgEgITkCASIjTRIBJCVREgEmJ1UCASgpWQIBKitdAgEsGB0CAS0YIQIBLi9hEgUwMTJlEgEzIToSATQaaRIFNTYWJQIBNzhtEgE5GnESBTo7GnUCBTw9PhESAUEYKRIBQyE7AgFERXkCAUYafRIFG0chPAIBSCE9AgFJFi0CAUoagRIFG0tMhQIBTRqJEgU1ThqNEgUbT1CREgFRIT4CAVIalRIFNVNUmQIBVRYxAgFWGDUCAQA="
+    },
+    {
+      "key": "stringKlass",
+      "name": "java/lang/String",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "profileKlass",
+      "name": "com/mojang/authlib/GameProfile",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "metabolismHolderKlass",
+      "name": "rustme/261255525236",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "metabolismStateKlass",
+      "name": "rustme/483600250088967",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "metabolismKlass",
+      "name": "ru/rustme/network/metabolism/MetabolismStorage",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "appKlass",
+      "name": "rustme/2805780992",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "settingsKlass",
+      "name": "ru/rustme/settings/Settings",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "mainSettingsKlass",
+      "name": "ru/rustme/settings/data/MainSettingsCategory",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "keyCategoryKlass",
+      "name": "ru/rustme/settings/data/KeyBindingsCategory",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "keyNodeKlass",
+      "name": "ru/rustme/settings/KeyBindNode",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "keyBindingKlass",
+      "name": "rustme/627411155071541",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "fireHolderKlass",
+      "name": "rustme/3280321986652",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "fireProfileKlass",
+      "name": "ru/rustme/network/gun/FireProfilePacketData",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "networkInfoKlass",
+      "name": "rustme/636731312043965",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "guiContainerKlass",
+      "name": "rustme/4996447648",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "chatKlass",
+      "name": "rustme/753690365715162",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "generalSettingsKlass",
+      "name": "ru/rustme/settings/data/GeneralSettingsCategory",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "floatNodeKlass",
+      "name": "ru/rustme/settings/FloatNode",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "boxedFloatKlass",
+      "name": "java/lang/Float",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "booleanNodeKlass",
+      "name": "ru/rustme/settings/BooleanNode",
+      "statusBack": null,
+      "fieldBytes": null
+    },
+    {
+      "key": "boxedBooleanKlass",
+      "name": "java/lang/Boolean",
+      "statusBack": null,
+      "fieldBytes": null
+    }
+  ],
+  "arrayListSize": 16,
+  "arrayListData": 20
+}

@@ -1,0 +1,2 @@
+GUI: Cabin-Italic-TTF.ttf; иконки: lunaris_icons.ttf. Оба файла перенесены из Lunaris-MCBE-main.zip без изменений. Sanomat SansBold.otf также сохранён из набора ресурсов. Фактические хеши указаны в ../../PORT-MANIFEST.json.
+Растеризация, сглаживание, fallback и glow выполняются исходным ttf_font.cpp через DirectWrite. Прежние файлы Sanomat-Sans-Bold.otf и Font Awesome в корне assets/fonts/ не используются новой версией GUI.

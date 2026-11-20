@@ -1,0 +1,13 @@
+bin/
+build/
+out/
+.vs/
+*.user
+*.log
+*.bmp
+*.cfg
+layout.ini
+session.json
+tools/binding/*.exe
+tools/binding/*-log.txt
+tools/binding/live-session.json

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<ItemGroup Label="ProjectConfigurations">
+<ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+<ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+</ItemGroup>
+<PropertyGroup Label="Globals"><ProjectGuid>{76507A8E-092C-4B72-B436-721C196E73C5}</ProjectGuid><Keyword>Win32Proj</Keyword><RootNamespace>GuiPreview</RootNamespace><WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion></PropertyGroup>
+<Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+<PropertyGroup Label="Configuration"><ConfigurationType>Application</ConfigurationType><PlatformToolset>v143</PlatformToolset><CharacterSet>Unicode</CharacterSet></PropertyGroup>
+<Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+<PropertyGroup><OutDir>$(ProjectDir)bin\HudAim\$(Configuration)\</OutDir><IntDir>$(ProjectDir)build\obj\HudAim\$(ProjectName)\$(Configuration)\</IntDir></PropertyGroup>
+<ItemDefinitionGroup>
+<ClCompile><PreprocessorDefinitions>NOMINMAX=;WIN32_LEAN_AND_MEAN=;%(PreprocessorDefinitions)</PreprocessorDefinitions><LanguageStandard>stdcpp17</LanguageStandard><RuntimeLibrary>MultiThreaded</RuntimeLibrary><ExceptionHandling>Sync</ExceptionHandling><AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions><AdditionalIncludeDirectories>$(ProjectDir)src\lunaris;$(ProjectDir)src;$(ProjectDir)extern;$(ProjectDir)extern\imgui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories><Optimization>MaxSpeed</Optimization></ClCompile>
+<Link><SubSystem>Console</SubSystem><AdditionalDependencies>opengl32.lib;gdi32.lib;user32.lib;dwmapi.lib;imm32.lib;dwrite.lib;windowscodecs.lib;ole32.lib;%(AdditionalDependencies)</AdditionalDependencies></Link>
+</ItemDefinitionGroup>
+<ItemGroup>
+<ClCompile Include="tools\preview\main.cpp" />
+<ClCompile Include="src\client\ui\Menu\guiState.cpp" />
+<ClCompile Include="src\lunaris\client\ui\Menu\clickgui.cpp" />
+<ClCompile Include="src\lunaris\client\ui\Menu\widgets.cpp" />
+<ClCompile Include="src\lunaris\client\render\ttf_font.cpp" />
+<ClCompile Include="src\lunaris\client\render\assets.cpp" />
+<ClCompile Include="src\lunaris\util\color\themeUtil.cpp" />
+<ClCompile Include="src\lunaris\api\managers\modules\moduleManager.cpp" />
+<ClCompile Include="src\lunaris\api\managers\binds\bindManager.cpp" />
+<ClCompile Include="src\lunaris\api\events\eventUtil.cpp" />
+<ClCompile Include="src\client\ui\Menu\lunarisAdapter.cpp" />
+<ClCompile Include="src\client\ui\Menu\menuAdapter.cpp" />
+<ClCompile Include="src\client\render\renderer.cpp" />
+<ClCompile Include="src\client\render\layers.cpp" />
+<ClCompile Include="src\client\modules\visuals\fullbright.cpp" />
+<ClCompile Include="src\client\modules\visuals\player_esp.cpp" />
+<ClCompile Include="src\client\modules\combat\aimbot.cpp" />
+<ClCompile Include="src\client\modules\movement\screenwalk.cpp" />
+<ClCompile Include="src\client\modules\combat\prediction.cpp" />
+<ClCompile Include="src\client\modules\visuals\arrows.cpp" />
+<ClCompile Include="src\client\modules\display\arraylist.cpp" />
+<ClCompile Include="src\client\modules\display\hud.cpp" />
+<ClCompile Include="src\client\modules\visuals\zoom.cpp" />
+<ClCompile Include="src\client\modules\visuals\hands.cpp" />
+<ClCompile Include="src\lunaris\client\ui\hud\style.cpp" />
+<ClCompile Include="src\lunaris\client\ui\hud\impl\watermark.cpp" />
+<ClCompile Include="src\lunaris\client\ui\hud\impl\keybinds.cpp" />
+<ClCompile Include="src\lunaris\client\ui\hud\impl\targethud.cpp" />
+<ClCompile Include="src\api\managers\binds\win32Input.cpp" />
+<ClCompile Include="src\api\managers\config\configManager.cpp" />
+<ClCompile Include="src\api\managers\modules\weaverRegistry.cpp" />
+<ClCompile Include="extern\imgui\imgui.cpp" />
+<ClCompile Include="extern\imgui\imgui_draw.cpp" />
+<ClCompile Include="extern\imgui\imgui_tables.cpp" />
+<ClCompile Include="extern\imgui\imgui_widgets.cpp" />
+<ClCompile Include="extern\imgui\backends\imgui_impl_win32.cpp" />
+<ClCompile Include="extern\imgui\backends\imgui_impl_opengl3.cpp" />
+</ItemGroup>
+<ItemGroup>
+<ClInclude Include="src\lunaris\api\events\eventUtil.hpp" />
+<ClInclude Include="src\lunaris\api\managers\binds\bindManager.hpp" />
+<ClInclude Include="src\lunaris\api\managers\modules\module.hpp" />
+<ClInclude Include="src\lunaris\api\managers\modules\moduleManager.hpp" />
+<ClInclude Include="src\lunaris\client\render\assets.hpp" />
+<ClInclude Include="src\lunaris\client\render\icon_font.hpp" />
+<ClInclude Include="src\lunaris\client\render\menu_keys.hpp" />
+<ClInclude Include="src\lunaris\client\render\ttf_font.hpp" />
+<ClInclude Include="src\lunaris\client\ui\Menu\clickgui.hpp" />
+<ClInclude Include="src\lunaris\client\ui\Menu\widgets.hpp" />
+<ClInclude Include="src\lunaris\common.hpp" />
+<ClInclude Include="src\lunaris\util\color\colorUtil.hpp" />
+<ClInclude Include="src\lunaris\util\color\themeUtil.hpp" />
+<ClInclude Include="src\lunaris\util\logger\loggerUtil.hpp" />
+<ClInclude Include="src\client\client.hpp" />
+<ClInclude Include="src\client\hooks\hooks.hpp" />
+<ClInclude Include="src\client\render\renderer.hpp" />
+<ClInclude Include="src\client\modules\combat\aimbot.hpp" />
+<ClInclude Include="src\client\ui\Menu\guiState.hpp" />
+<ClInclude Include="src\client\ui\Menu\lunarisAdapter.hpp" />
+<ClInclude Include="src\client\modules\display\hud.hpp" />
+<ClInclude Include="src\client\modules\visuals\zoom.hpp" />
+<ClInclude Include="src\client\modules\visuals\hands.hpp" />
+<ClInclude Include="src\client\modules\visuals\handsShaders.hpp" />
+<ClInclude Include="src\lunaris\util\render\zoom.hpp" />
+<ClInclude Include="src\lunaris\client\ui\hud\style.hpp" />
+<ClInclude Include="src\lunaris\client\ui\hud\drag.hpp" />
+<ClInclude Include="src\lunaris\client\ui\hud\impl\watermark.hpp" />
+<ClInclude Include="src\lunaris\client\ui\hud\impl\keybinds.hpp" />
+<ClInclude Include="src\lunaris\client\ui\hud\impl\targethud.hpp" />
+<ClInclude Include="src\client\modules\movement\screenwalk.hpp" />
+<ClInclude Include="src\client\modules\combat\prediction.hpp" />
+<ClInclude Include="src\client\render\layers.hpp" />
+<ClInclude Include="src\client\modules\visuals\fullbright.hpp" />
+</ItemGroup>
+<Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
