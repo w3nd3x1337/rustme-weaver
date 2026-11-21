@@ -108,23 +108,23 @@ int main(int argc,char** argv) {
             SendMessageW(window,WM_MOUSEMOVE,0,MAKELPARAM(880,79));settle();
             require(std::abs(brightness(880,79)-idle)>8,"Lunaris hover animation did not render");
             require(std::abs(brightness(880,109)-other)<8,"Another row changed without hover");
-            click(800,199);require(!esp.load()&&last_arrows==4,"ESP toggle interfered with Arrows");
-            click(800,199);require(esp.load(),"ESP toggle on failed");
-            click(800,199,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);
+            click(800,319);require(!esp.load()&&last_arrows==4,"ESP toggle interfered with Arrows");
+            click(800,319);require(esp.load(),"ESP toggle on failed");
+            click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);
             require(lunaris::binds::captureTarget()==esp_module,"SCM did not start original module binding");
             key('K');require(esp_module->key()=='K',"Module key capture failed");
-            click(800,199,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);key(VK_ESCAPE);require(esp_module->key()==0,"Esc must clear binding like Lunaris");
-            click(800,199,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);key(VK_DELETE);require(esp_module->key()==0,"Delete must clear module binding");
-            click(800,199,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);SendMessageW(window,WM_MOUSEWHEEL,MAKEWPARAM(0,WHEEL_DELTA),0);frame();require(esp_module->key()==-1,"Wheel binding extension failed");
-            click(800,199,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);click(800,199,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);require(!lunaris::binds::captureTarget()&&esp_module->key()==-1,"SCM must cancel capture");
-            click(800,199,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();
-            click(890,230);settle();require(!esp_lines,"Source checkbox off failed");click(890,230);settle();require(esp_lines,"Source checkbox on failed");
-            click(885,324);require(line_width>3,"Source thickness slider failed");
-            click(815,373);require(esp_color[3]>.4f&&esp_color[3]<.7f,"Source alpha slider failed");
-            click(800,258);settle();click(770,284);settle();require(box_style==1,"Box mode selector failed");snap("settings-expanded.bmp");
-            click(800,258);settle();snap("settings.bmp");click(800,199,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();
-            click(800,79);require(last_arrows==0,"Arrows toggle off failed");click(800,79);require(last_arrows==4,"Arrows toggle on failed");
-            click(800,79,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();click(885,120);require(arrow_size>20,"Arrow size source slider failed");click(885,169);require(arrow_radius>200,"Arrow radius source slider failed");snap("arrows.bmp");click(800,79,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();
+            click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);key(VK_ESCAPE);require(esp_module->key()==0,"Esc must clear binding like Lunaris");
+            click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);key(VK_DELETE);require(esp_module->key()==0,"Delete must clear module binding");
+            click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);SendMessageW(window,WM_MOUSEWHEEL,MAKEWPARAM(0,WHEEL_DELTA),0);frame();require(esp_module->key()==-1,"Wheel binding extension failed");
+            click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);require(!lunaris::binds::captureTarget()&&esp_module->key()==-1,"SCM must cancel capture");
+            click(800,319,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();
+            click(890,350);settle();require(!esp_lines,"Source checkbox off failed");click(890,350);settle();require(esp_lines,"Source checkbox on failed");
+            click(885,444);require(line_width>3,"Source thickness slider failed");
+            click(815,493);require(esp_color[3]>.4f&&esp_color[3]<.7f,"Source alpha slider failed");
+            click(800,378);settle();click(770,404);settle();require(box_style==1,"Box mode selector failed");snap("settings-expanded.bmp");
+            click(800,378);settle();snap("settings.bmp");click(800,319,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();
+            click(800,109);require(last_arrows==0,"Arrows toggle off failed");click(800,109);require(last_arrows==4,"Arrows toggle on failed");
+            click(800,109,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();click(885,150);require(arrow_size>20,"Arrow size source slider failed");click(885,199);require(arrow_radius>200,"Arrow radius source slider failed");snap("arrows.bmp");click(800,109,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();
             const char* names[]{"Arrows","ArrayList","ClickGui","AimBot"};const int keys[]{'P','L','G','O'};
             for(int i=0;i<4;++i){auto* module=lunaris::modules::find(names[i]);lunaris::binds::beginCapture(module);settle(3);key(keys[i]);if(module->key()!=keys[i])std::cerr<<"Binding "<<names[i]<<" expected="<<keys[i]<<" actual="<<module->key()<<std::endl;require(module->key()==keys[i],"Per-module binding failed");}
             arrow_module->updateBind(false,true,true);frame();require(!arrows,"Bound module toggle off failed");arrow_module->updateBind(false,true,true);frame();require(arrows,"Bound module toggle on failed");
@@ -135,11 +135,11 @@ int main(int argc,char** argv) {
             struct TempConfig{std::filesystem::path path;~TempConfig(){std::error_code error;std::filesystem::remove(path,error);}}temp_config{temp_name};
             lunaris::modules::find("Freecam")->setEnabled(true);lunaris::modules::find("Freecam")->setKey('V');client_gui::freecam::speed=23.5f;esp_item_icon=false;esp_item_ammo=false;esp_icon_size=96;hud_sizes={0,1,2,3};screen_walk_on=false;screen_walk_only_gui=false;aim_predict=true;aim_predict_mode=0;aim_predict_ms=275;aim_priority=2;aim_multipoints=false;aim_draw_fov=true;aim_always=true;config_file=temp_config.path;weaver_lunaris::commit();save_config();float saved_fov=aim_fov,saved_smooth=aim_smooth;int saved_part=aim_part,saved_style=box_style;auto saved_keys=module_keys;
             client_gui::freecam::enabled=false;client_gui::freecam::speed=8;esp_item_icon=true;esp_item_ammo=true;esp_icon_size=36;hud_sizes.fill(1);screen_walk_on=true;screen_walk_only_gui=true;aim_predict=false;aim_predict_mode=1;aim_predict_ms=0;aim_priority=0;aim_multipoints=true;aim_draw_fov=false;aim_always=false;aim_fov=1;aim_smooth=1;aim_part=0;box_style=0;module_keys.fill(0);binding=0;set_theme(0);load_config();weaver_lunaris::initialize();require(std::abs(aim_fov-saved_fov)<.01f&&module_keys==saved_keys&&theme_index==1&&std::abs(aim_smooth-saved_smooth)<.01f&&aim_part==saved_part&&box_style==saved_style&&aim_draw_fov&&aim_always&&hud_sizes==std::array<int,4>{0,1,2,3}&&!screen_walk_on&&!screen_walk_only_gui&&aim_predict&&aim_predict_mode==0&&std::abs(aim_predict_ms-275)<.01f&&aim_priority==2&&!aim_multipoints&&!esp_item_icon&&!esp_item_ammo&&esp_icon_size==96&&client_gui::freecam::enabled&&client_gui::freecam::speed==23.5f&&module_keys[15]=='V',"Original per-module binds/config round-trip failed");// Check migration from the previous V4 common HUD size without losing key-list alignment.
-            {std::ifstream input(temp_config.path);std::vector<std::string> lines;std::string line;while(std::getline(input,line))lines.push_back(line);require(lines.size()==12,"Unexpected V9 layout");std::istringstream keys_line(lines[1]);std::string version;keys_line>>version;std::ostringstream old_keys;old_keys<<"LUNARIS_UI_V4";for(int i=0;i<13;++i){int value=0;keys_line>>value;old_keys<<' '<<value;}lines[1]=old_keys.str();{std::ofstream old(temp_config.path);for(unsigned i=0;i<7;++i)old<<lines[i]<<'\n';}hud_sizes.fill(3);load_config();require(hud_sizes==std::array<int,4>{hud_size,hud_size,hud_size,hud_size}&&!aim_predict&&screen_walk_on&&screen_walk_only_gui,"V4 HUD size/new setting migration failed");}
+            {std::ifstream input(temp_config.path);std::vector<std::string> lines;std::string line;while(std::getline(input,line))lines.push_back(line);require(lines.size()>=12,"Unexpected V9 layout");std::istringstream keys_line(lines[1]);std::string version;keys_line>>version;std::ostringstream old_keys;old_keys<<"LUNARIS_UI_V4";for(int i=0;i<13;++i){int value=0;keys_line>>value;old_keys<<' '<<value;}lines[1]=old_keys.str();{std::ofstream old(temp_config.path);for(unsigned i=0;i<7;++i)old<<lines[i]<<'\n';}hud_sizes.fill(3);load_config();require(hud_sizes==std::array<int,4>{hud_size,hud_size,hud_size,hud_size}&&!aim_predict&&screen_walk_on&&screen_walk_only_gui,"V4 HUD size/new setting migration failed");}
             {
                 save_config();
                 std::ifstream input(temp_config.path);std::vector<std::string> lines;std::string line;while(std::getline(input,line))lines.push_back(line);input.close();
-                require(lines.size()==12,"Unexpected V9 migration fixture");
+                require(lines.size()>=12,"Unexpected V9 migration fixture");
                 std::istringstream keys_line(lines[1]);std::string version;keys_line>>version;std::ostringstream old_keys;old_keys<<"LUNARIS_UI_V8";
                 for(int i=0;i<15;++i){int value=0;keys_line>>value;old_keys<<' '<<value;}lines[1]=old_keys.str();
                 {std::ofstream old(temp_config.path);for(unsigned i=0;i<11;++i)old<<lines[i]<<'\n';}

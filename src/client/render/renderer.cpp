@@ -1,3 +1,12 @@
+#include "client/modules/visuals/ambience.hpp"
+#include "client/modules/visuals/fov.hpp"
+#include "client/modules/visuals/aspect.hpp"
+#include "client/modules/visuals/saturation.hpp"
+#include "client/modules/visuals/viewmodel.hpp"
+#include "client/modules/visuals/particles.hpp"
+#include "client/modules/misc/fastloot.hpp"
+#include "client/modules/movement/timer.hpp"
+#include "client/modules/movement/assist.hpp"
 #include "client/modules/movement/freecam.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -88,7 +97,7 @@ void end_frame() {
 }
 void shutdown() {
     if (!initialized.load() || game_context != wglGetCurrentContext()) return;
-    freecam::reset();items::release();screen_walk::release();fullbright::shutdown();release_arrow_texture();hands::shutdown();detach_input(); save_config();
+    freecam::reset();particles::clear();fastloot::release();saturation::shutdown();ambience::shutdown();items::release();screen_walk::release();fullbright::shutdown();release_arrow_texture();hands::shutdown();detach_input(); save_config();
     ImGui::SetCurrentContext(imgui_context);
     release_layers();ImGui_ImplOpenGL3_Shutdown(); ImGui_ImplWin32_Shutdown(); ImGui::DestroyContext(imgui_context);
     lunaris::ttf::release();weaver_lunaris::reset_capture();

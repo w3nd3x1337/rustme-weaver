@@ -31,7 +31,12 @@ set(GUI_SOURCES
   src/client/modules/visuals/arrows.cpp
   src/client/modules/display/arraylist.cpp
   src/client/modules/display/hud.cpp
+  src/client/modules/misc/fastloot.cpp
+  src/client/modules/visuals/ambience.cpp
+  src/client/modules/visuals/particles.cpp
+  src/client/modules/visuals/saturation.cpp
   src/client/modules/visuals/zoom.cpp
+  src/client/modules/visuals/item_icons.cpp
   src/client/modules/visuals/hands.cpp
   src/lunaris/client/ui/hud/style.cpp
   src/lunaris/client/ui/hud/impl/watermark.cpp
@@ -64,13 +69,13 @@ add_library(minhook STATIC
 add_library(weaver SHARED src/dllmain.cpp ${ENGINE_SOURCES})
 target_link_libraries(weaver PRIVATE client_gui minhook)
 add_executable(Loader tools/loader/main.cpp)
-add_executable(RenderTest tests/render_test.cpp ${ENGINE_SOURCES})
+add_executable(RenderTest tests/render_test.cpp tests/item_esp_test.cpp ${ENGINE_SOURCES})
 target_link_libraries(RenderTest PRIVATE client_gui minhook)
 add_executable(GuiPreview tools/preview/main.cpp)
 target_link_libraries(GuiPreview PRIVATE client_gui)
 foreach(target weaver Loader RenderTest GuiPreview)
   set_target_properties(${target} PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin/HudAim/$<CONFIG>"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin/PressModules20261121/$<CONFIG>"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin/$<CONFIG>")
 endforeach()
 enable_testing()

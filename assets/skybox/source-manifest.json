@@ -1,0 +1,101 @@
+{
+  "source": "C:\\Main src\\acid.tech\\src\\main\\resources\\assets\\acidclient\\textures\\skybox",
+  "files": [
+    {
+      "path": "disaster\\down.png",
+      "sha256": "275fde1396153d517967d797e8d67a76b75ee15e55b0fc25fcbab70040f6fcc4"
+    },
+    {
+      "path": "disaster\\east.png",
+      "sha256": "cd9908ec67fe9ade45974415595bfd71c95d9d62b3795006329b8b96afd4027f"
+    },
+    {
+      "path": "disaster\\north.png",
+      "sha256": "7eef955c74c19ade0a95e426a06d20ddf62eb27f58aad6004a0ac53fde582e52"
+    },
+    {
+      "path": "disaster\\south.png",
+      "sha256": "2e389fbb0bb0893ab4445d4baea676c55ec5263bc3ad8f057fc41ce72df3e59d"
+    },
+    {
+      "path": "disaster\\up.png",
+      "sha256": "1da0e45fb5d867e69b17931b4edcc56ba45fe119fdbf4f0852b9eeaeac705b5d"
+    },
+    {
+      "path": "disaster\\west.png",
+      "sha256": "b79f9af232e69ecfebc794e97f77f0cc5b014468cb46640b7ff02bcd7ad3da78"
+    },
+    {
+      "path": "mist\\down.png",
+      "sha256": "7ec7d514060a707a49a1e7076a4f83961ae48cc66ef14749d742b173e605d261"
+    },
+    {
+      "path": "mist\\east.png",
+      "sha256": "48fcc8ece8dde75264b56c727d416c0fd7418b50810e83186fe6209c4cea4b96"
+    },
+    {
+      "path": "mist\\north.png",
+      "sha256": "7781937049c7a05ece19098f7277c63dd539a5f90e178db201c32d2db23f2e49"
+    },
+    {
+      "path": "mist\\south.png",
+      "sha256": "ec04e127e69c9b5b3572e488854c0581dae04f9465b8a633cf9f5811e4e169e1"
+    },
+    {
+      "path": "mist\\up.png",
+      "sha256": "781ac79c46dacf3f9db32d54d0ce2be622edcce4d682ebcfc94f05d0117ceb82"
+    },
+    {
+      "path": "mist\\west.png",
+      "sha256": "5b37d4e7d2bb72a3011e766f89d537cba0987db6169386298c1fb12a74836ab8"
+    },
+    {
+      "path": "pink\\down.png",
+      "sha256": "10f3f43a5e565406c7b7bca4df11075aa3b69e3433f06641656ec9b3b7b8e349"
+    },
+    {
+      "path": "pink\\east.png",
+      "sha256": "4e58ca5afb7083dfb269cd9ba41ae56fb6b1aaa43cbc32990168bba986a54f98"
+    },
+    {
+      "path": "pink\\north.png",
+      "sha256": "93f6013eab6286900c9f7bae0ed26ce3ae8162ce424a6041a8b1491fbdacb896"
+    },
+    {
+      "path": "pink\\south.png",
+      "sha256": "b9636ffe17463bf6466a67971a46665eee824d80c1c135b11ab95a20d50a8965"
+    },
+    {
+      "path": "pink\\up.png",
+      "sha256": "d771a9bc51f92e5d7075e6aa2c1ce7124e7b5c0cbd5f2a85b3475e12305b6715"
+    },
+    {
+      "path": "pink\\west.png",
+      "sha256": "77cdaba268a808e7758175618c8fc5fe25a56a2ae07a8cb01ee534c9d5acff4f"
+    },
+    {
+      "path": "tornado\\down.png",
+      "sha256": "12e53939925469e2194c024333d5295d5545a28fdc80b0b885ad990cd63610fe"
+    },
+    {
+      "path": "tornado\\east.png",
+      "sha256": "ff5c1d60073f7f3346f55339484f8a75b60c1e4994b72468c32a64f24b89af2a"
+    },
+    {
+      "path": "tornado\\north.png",
+      "sha256": "d492f1da3596e2a8a774922e37014ad795af078c17d0ed960540dc116f5a9be8"
+    },
+    {
+      "path": "tornado\\south.png",
+      "sha256": "1cb7a0c82564d9300905c8d880bd870685b9ce90833ac1656d5659825a36c311"
+    },
+    {
+      "path": "tornado\\up.png",
+      "sha256": "6be6b6ed8c85dc45d7ed90a0685ebc3c1cadf7b6d7dff6264554984b1eb84f4f"
+    },
+    {
+      "path": "tornado\\west.png",
+      "sha256": "4c0243325397133eb53b3aa69e8580ca61545599e340a17cb8470722d4ed957c"
+    }
+  ]
+}

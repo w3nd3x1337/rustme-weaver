@@ -1,3 +1,4 @@
+#include "client/modules/misc/fastloot.hpp"
 #include "client/modules/movement/freecam.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -50,7 +51,7 @@ void save_status(const std::string& error = {}) {
 
 DWORD WINAPI worker(void*) {
     try {
-        load_session();
+        load_session();client_gui::items::set_resolver(&resolve_item_icon);
         std::atomic_store(&latest_frame, std::shared_ptr<const Frame>{});
         latency::start();client_gui::screen_walk::set_bridge(&update_screen_walk);install_hooks();
         log_line("hooks enabled");
@@ -68,7 +69,7 @@ DWORD WINAPI worker(void*) {
     ULONGLONG gui_deadline = GetTickCount64() + 2000;
     while (client_gui::ready() && GetTickCount64() < gui_deadline) Sleep(10);
     client_gui::detach_input();
-    remove_hooks();client_gui::screen_walk::release();update_game_effects(true);
+    remove_hooks();client_gui::fastloot::release();client_gui::screen_walk::release();update_game_effects(true);
     running.store(false); save_status("stopped"); log_line("stopped; DLL remains loaded until game exit");
     return 0;
 }

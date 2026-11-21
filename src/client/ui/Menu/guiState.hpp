@@ -37,7 +37,7 @@ extern bool esp_tags, aim_on,aim_draw_fov,aim_always;
 extern float status_cold,status_hot;
 extern float aim_smooth;
 extern int theme_index;
-inline constexpr unsigned module_count=16;
+inline constexpr unsigned module_count=25;
 extern std::array<int,module_count> module_keys;
 extern bool no_render,cancel_hurt,no_recoil_on,fullbright_on;
 extern std::atomic<bool> recoil_ready,fullbright_ready;

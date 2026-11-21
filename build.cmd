@@ -1,17 +1,17 @@
 @echo off
 setlocal
 pushd "%~dp0"
-set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
-if exist "%VSWHERE%" for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe`) do set "CLIENT_MSBUILD=%%i"
-if not defined CLIENT_MSBUILD set "CLIENT_MSBUILD=%ProgramFiles(x86)%\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
-if not exist "%CLIENT_MSBUILD%" goto fail
-"%CLIENT_MSBUILD%" weaver.sln /m /p:Configuration=Release /p:Platform=x64 /nologo /verbosity:minimal
+call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+if errorlevel 1 goto fail
+set "WEAVER_CMAKE=C:\Program Files\JetBrains\CLion 2026.2.3.1\bin\cmake\win\x64\bin\cmake.exe"
+set "WEAVER_NINJA=C:\Program Files\JetBrains\CLion 2026.2.3.1\bin\ninja\win\x64\ninja.exe"
+"%WEAVER_CMAKE%" -S . -B build\press-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_MAKE_PROGRAM=%WEAVER_NINJA%" -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+if errorlevel 1 goto fail
+"%WEAVER_CMAKE%" --build build\press-ninja --parallel 6
 if errorlevel 1 goto fail
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\binding\build.ps1
 if errorlevel 1 goto fail
-bin\HudAim\Release\RenderTest.exe
-if errorlevel 1 goto fail
-bin\HudAim\Release\GuiPreview.exe --verify
+"%WEAVER_CMAKE%" --build build\press-ninja --target test
 if errorlevel 1 goto fail
 popd
 exit /b 0

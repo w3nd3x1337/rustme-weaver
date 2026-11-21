@@ -5,9 +5,39 @@ if ($Stop) {
     exit $LASTEXITCODE
 }
 try {
-    $clients = @(Get-Process -Name rustme -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'RustMe Client' })
-    if ($clients.Count -ne 1) { throw 'Запустите игру RustMe и войдите в мир. Нужен ровно один RustMe Client.' }
-    $gameProcess = $clients[0]
+    if (-not ('WeaverGameWindow' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class WeaverGameWindow {
+    private delegate bool EnumProc(IntPtr window, IntPtr parameter);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr parameter);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    public static int[] Find(string title) {
+        var found = new List<int>();
+        EnumWindows(delegate(IntPtr window, IntPtr parameter) {
+            if (!IsWindowVisible(window)) return true;
+            var text = new StringBuilder(512);
+            GetWindowText(window, text, text.Capacity);
+            if (!string.Equals(text.ToString(), title, StringComparison.Ordinal)) return true;
+            uint processId;
+            GetWindowThreadProcessId(window, out processId);
+            int id = unchecked((int)processId);
+            if (!found.Contains(id)) found.Add(id);
+            return true;
+        }, IntPtr.Zero);
+        return found.ToArray();
+    }
+}
+'@
+    }
+    $gameWindowIds = @([WeaverGameWindow]::Find('RustMe Client'))
+    if ($gameWindowIds.Count -ne 1) { throw 'Запустите игру RustMe и войдите в мир. Нужен ровно один RustMe Client.' }
+    $gameProcess = Get-Process -Id $gameWindowIds[0] -ErrorAction Stop
     $administrator = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $administrator) {
         if ($Elevated) { throw 'Не получены права администратора.' }
@@ -16,14 +46,14 @@ try {
         $helper = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru
         exit $helper.ExitCode
     }
-    $runtimeRoot = Join-Path $PSScriptRoot 'bin\Freecam20261120\Release'
+    $runtimeRoot = Join-Path $PSScriptRoot 'bin\PressModules20261121\Release'
     $loader = Join-Path $runtimeRoot 'Loader.exe'
     $library = Join-Path $runtimeRoot 'weaver.dll'
     foreach ($requiredFile in @($loader, $library)) {
         if (-not (Test-Path -LiteralPath $requiredFile)) { throw "Не найден файл: $requiredFile. Выполните build.cmd." }
     }
     if (-not $Stop) {
-        foreach ($legacyRelative in @('bin\ItemESP20261120\Release','bin\Aim20261120\Release','bin\Update20261120r2\Release','bin\Update20261120b\Release','bin\Update20261120\Release','bin\Prediction\Release','bin\Fixes\Release','bin\Modules\Release','bin\ESP\Release','bin\Lunaris\Release','bin\Release')) {
+        foreach ($legacyRelative in @('bin\Freecam20261120\Release','bin\HudAim\Release','bin\ItemESP20261120\Release','bin\Aim20261120\Release','bin\Update20261120r2\Release','bin\Update20261120b\Release','bin\Update20261120\Release','bin\Prediction\Release','bin\Fixes\Release','bin\Modules\Release','bin\ESP\Release','bin\Lunaris\Release','bin\Release')) {
             $legacyRoot = Join-Path $PSScriptRoot $legacyRelative
             $legacyLibrary = Join-Path $legacyRoot 'weaver.dll'
             $gameProcess.Refresh()
@@ -48,11 +78,10 @@ try {
         }
         $binder = Join-Path $PSScriptRoot 'tools\binding\RustmeEsp.exe'
         if (-not (Test-Path -LiteralPath $binder)) { & (Join-Path $PSScriptRoot 'tools\binding\build.ps1') }
-        $bindingOutput = & $binder --bind 2> (Join-Path $runtimeRoot 'binding-error.txt')
-        if ($LASTEXITCODE -ne 0) { throw 'Не удалось найти метаданные. См. binding-error.txt и tools\binding\binding-log.txt.' }
-        $sessionConfig = ($bindingOutput -join "`n") | ConvertFrom-Json
+        $bindingResult = Start-Process -FilePath $binder -ArgumentList '--bind' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput (Join-Path $runtimeRoot 'binding-session.json') -RedirectStandardError (Join-Path $runtimeRoot 'binding-error.txt')
+        if ($bindingResult.ExitCode -ne 0) { throw 'Не удалось найти метаданные. См. binding-error.txt и tools\binding\binding-log.txt.' }
+        $sessionConfig = Get-Content -LiteralPath (Join-Path $runtimeRoot 'binding-session.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($sessionConfig.processId -ne $gameProcess.Id -or [string]$sessionConfig.processStartUtcTicks -ne [string]$gameProcess.StartTime.ToUniversalTime().Ticks) { throw 'Игра перезапущена во время поиска. Повторите запуск.' }
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tools\binding\icons.txt') -Destination (Join-Path $runtimeRoot 'icons.txt')
         $sessionFile = Join-Path $runtimeRoot 'session.json'
         [IO.File]::WriteAllText($sessionFile, ($sessionConfig | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
     }

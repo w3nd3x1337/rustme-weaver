@@ -15,7 +15,7 @@ namespace RustmeSnapshotEsp
 {
     public sealed class SessionConfig
     {
-        public int processId;
+        public int processId;public int layoutVersion;
         public string processStartUtcTicks;
         public string minecraftKlass;
         public string cameraKlass;
@@ -34,6 +34,7 @@ namespace RustmeSnapshotEsp
         public string appKlass,settingsKlass,mainSettingsKlass,keyCategoryKlass,keyNodeKlass,keyBindingKlass,fireHolderKlass,fireProfileKlass,networkInfoKlass;
         public string guiContainerKlass,chatKlass,generalSettingsKlass,floatNodeKlass,boxedFloatKlass,booleanNodeKlass,boxedBooleanKlass;
         public string itemStackKlass,nbtCompoundKlass,nbtMapKlass,nbtStringKlass,nbtIntKlass,resourceLocationKlass,spriteKlass,spriteHolderKlass,linkedEntryKlass;
+        public string timerKlass,lootWidgetKlass,lootSlotKlass,widgetBaseKlass,containerModelKlass,playerInventoryKlass,spriteCacheOwnerKlass,spriteCacheKlass;
         public int arrayListSize;
         public int arrayListData;
         public string sourceDump;
@@ -54,8 +55,35 @@ namespace RustmeSnapshotEsp
         [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll")] internal static extern bool EnumWindows(EnumProc callback, IntPtr parameter);
+        [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+        internal delegate bool EnumProc(IntPtr window, IntPtr parameter);
         [StructLayout(LayoutKind.Sequential)] internal struct Rect { internal int left, top, right, bottom; }
         [StructLayout(LayoutKind.Sequential)] internal struct MemoryInfo { internal ulong baseAddress, allocationBase; internal uint allocationProtect, alignment; internal ulong regionSize; internal uint state, protect, type, padding; }
+    }
+
+    internal static class GameProcess
+    {
+        internal static List<Process> Find(string title)
+        {
+            List<int> ids = new List<int>();
+            Native.EnumWindows(delegate(IntPtr window, IntPtr parameter) {
+                if (!Native.IsWindowVisible(window)) return true;
+                StringBuilder text = new StringBuilder(512);
+                Native.GetWindowText(window, text, text.Capacity);
+                if (!string.Equals(text.ToString(), title, StringComparison.Ordinal)) return true;
+                uint pid;
+                Native.GetWindowThreadProcessId(window, out pid);
+                if (!ids.Contains(unchecked((int)pid))) ids.Add(unchecked((int)pid));
+                return true;
+            }, IntPtr.Zero);
+            List<Process> result = new List<Process>();
+            foreach (int id in ids) {
+                try { result.Add(Process.GetProcessById(id)); } catch { }
+            }
+            return result;
+        }
     }
 
     internal sealed class Memory : IDisposable
@@ -231,7 +259,7 @@ namespace RustmeSnapshotEsp
         }
         internal static SessionConfig Ensure(string dir, JavaScriptSerializer json)
         {
-            List<Process> candidates = Process.GetProcessesByName("rustme").Where(p => p.MainWindowTitle == "RustMe Client").ToList();
+            List<Process> candidates = GameProcess.Find("RustMe Client");
             if (candidates.Count != 1) throw new InvalidOperationException("Откройте один клиент RustMe и дождитесь появления окна игры");
             using (Process process = candidates[0]) {
                 string start = process.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture);
@@ -239,7 +267,7 @@ namespace RustmeSnapshotEsp
                 if (File.Exists(sessionFile)) {
                     try {
                         SessionConfig cached = json.Deserialize<SessionConfig>(File.ReadAllText(sessionFile));
-                        if (cached.sourceDump == json.Deserialize<BindingTemplate>(File.ReadAllText(Path.Combine(dir, "binding-template.json"))).sourceDump && cached.processId == process.Id && cached.processStartUtcTicks == start && !string.IsNullOrEmpty(cached.spriteKlass)&& !string.IsNullOrEmpty(cached.itemStackKlass)&& !string.IsNullOrEmpty(cached.stringKlass) && !string.IsNullOrEmpty(cached.profileKlass) && !string.IsNullOrEmpty(cached.metabolismKlass) && !string.IsNullOrEmpty(cached.fireProfileKlass) && !string.IsNullOrEmpty(cached.guiContainerKlass)&&!string.IsNullOrEmpty(cached.chatKlass)) return cached;
+                        if (cached.sourceDump == json.Deserialize<BindingTemplate>(File.ReadAllText(Path.Combine(dir, "binding-template.json"))).sourceDump && !string.IsNullOrEmpty(cached.spriteCacheOwnerKlass)&&!string.IsNullOrEmpty(cached.timerKlass)&&cached.processId == process.Id && cached.processStartUtcTicks == start && !string.IsNullOrEmpty(cached.spriteKlass)&& !string.IsNullOrEmpty(cached.itemStackKlass)&& !string.IsNullOrEmpty(cached.stringKlass) && !string.IsNullOrEmpty(cached.profileKlass) && !string.IsNullOrEmpty(cached.metabolismKlass) && !string.IsNullOrEmpty(cached.fireProfileKlass) && !string.IsNullOrEmpty(cached.guiContainerKlass)&&!string.IsNullOrEmpty(cached.chatKlass)) return cached;
                     } catch { }
                 }
                 BindingTemplate template = json.Deserialize<BindingTemplate>(File.ReadAllText(Path.Combine(dir, "binding-template.json")));
@@ -298,10 +326,10 @@ namespace RustmeSnapshotEsp
                         if (shifted > found["classKlass"]) continue;
                         ulong candidateBase = found["classKlass"] - shifted;
                         bool valid = true;
-                        foreach (ulong offset in new ulong[] { 0x7C, 0x74, 0x70 }) {
+                        foreach (ulong offset in new ulong[] { 0x78, 0x70, 0x74 }) {
                             try {
                                 ulong raw = memory.U32(cameraMirror + offset), obj = raw << os;
-                                ulong expected = found[offset == 0x70 ? "directIntBufferKlass" : "directFloatBufferKlass"];
+                                ulong expected = found[offset == 0x74 ? "directIntBufferKlass" : "directFloatBufferKlass"];
                                 if (raw == 0 || candidateBase + ((ulong)memory.U32(obj + 8) << ks) != expected) valid = false;
                             } catch { valid = false; }
                         }
@@ -309,7 +337,8 @@ namespace RustmeSnapshotEsp
                     }
                     if (matches != 1) throw new InvalidDataException("Не удалось однозначно определить сжатые ссылки; ненулевая база oop не поддерживается");
                     Func<string, string> address = key => "0x" + found[key].ToString("X");
-                    SessionConfig config = new SessionConfig { processId = process.Id, processStartUtcTicks = start, sourceDump = template.sourceDump,
+                    SessionConfig config = new SessionConfig { layoutVersion=20261121,processId = process.Id, processStartUtcTicks = start, sourceDump = template.sourceDump,
+                        timerKlass=address("timerKlass"),lootWidgetKlass=address("lootWidgetKlass"),lootSlotKlass=address("lootSlotKlass"),widgetBaseKlass=address("widgetBaseKlass"),containerModelKlass=address("containerModelKlass"),playerInventoryKlass=address("playerInventoryKlass"),spriteCacheOwnerKlass=address("spriteCacheOwnerKlass"),spriteCacheKlass=address("spriteCacheKlass"),
                         itemStackKlass=address("itemStackKlass"),nbtCompoundKlass=address("nbtCompoundKlass"),nbtMapKlass=address("nbtMapKlass"),nbtStringKlass=address("nbtStringKlass"),nbtIntKlass=address("nbtIntKlass"),resourceLocationKlass=address("resourceLocationKlass"),spriteKlass=address("spriteKlass"),spriteHolderKlass=address("spriteHolderKlass"),linkedEntryKlass=address("linkedEntryKlass"),
                         minecraftKlass = address("minecraftKlass"), cameraKlass = address("cameraKlass"), klassBase = "0x" + klassBase.ToString("X"), klassShift = klassShift, oopShift = oopShift,
                         chatKlass=address("chatKlass"),generalSettingsKlass=address("generalSettingsKlass"),floatNodeKlass=address("floatNodeKlass"),boxedFloatKlass=address("boxedFloatKlass"),booleanNodeKlass=address("booleanNodeKlass"),boxedBooleanKlass=address("boxedBooleanKlass"),guiContainerKlass = address("guiContainerKlass"), appKlass = address("appKlass"), settingsKlass = address("settingsKlass"), mainSettingsKlass = address("mainSettingsKlass"), keyCategoryKlass = address("keyCategoryKlass"), keyNodeKlass = address("keyNodeKlass"), keyBindingKlass = address("keyBindingKlass"), fireHolderKlass = address("fireHolderKlass"), fireProfileKlass = address("fireProfileKlass"), networkInfoKlass = address("networkInfoKlass"), metabolismHolderKlass = address("metabolismHolderKlass"), metabolismStateKlass = address("metabolismStateKlass"), metabolismKlass = address("metabolismKlass"), stringKlass = address("stringKlass"), profileKlass = address("profileKlass"), arrayListKlass = address("arrayListKlass"), boundsKlass = address("boundsKlass"), renderManagerKlass = address("renderManagerKlass"), directFloatBufferKlass = address("directFloatBufferKlass"), directIntBufferKlass = address("directIntBufferKlass"), entityBaseKlass = address("entityBaseKlass"), arrayListSize = template.arrayListSize, arrayListData = template.arrayListData };
@@ -637,7 +666,7 @@ namespace RustmeSnapshotEsp
                     Console.WriteLine("PASS"); return 0;
                 }
                 SessionConfig config = Binding.Ensure(dir, json);
-                if (args.Contains("--bind")) { Icons.Write(dir,config);Console.WriteLine(json.Serialize(config)); return 0; }
+                if (args.Contains("--bind")) { Console.WriteLine(json.Serialize(config)); return 0; }
                 using (Reader reader = new Reader(config)) {
                     if (args.Contains("--controls")) {File.WriteAllText(Path.Combine(dir,"controls-snapshot.json"),json.Serialize(reader.ControlsSnapshot()));return 0;}
                     if (args.Contains("--probe")) { Console.WriteLine(json.Serialize(reader.Sample(false, false))); return 0; }

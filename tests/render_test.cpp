@@ -26,6 +26,7 @@
 #include <limits>
 using namespace internal_client;
 
+void verify_item_esp();
 int main() {
  HWND window=CreateWindowExW(0,L"STATIC",L"weaver renderer test",WS_POPUP,0,0,512,512,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
  if(!window)return 1;
@@ -35,6 +36,7 @@ int main() {
  int result=0;
  auto require=[](bool condition,const char* error){if(!condition)throw std::runtime_error(error);};
  try {
+  verify_item_esp();
   glViewport(0,0,512,512);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
   glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-1,1,-1,1,1,100);
   std::array<double,16> projection{};glGetDoublev(GL_PROJECTION_MATRIX,projection.data());

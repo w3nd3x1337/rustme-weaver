@@ -7,6 +7,8 @@
 #include <vector>
 #include <string>
 #include "client/modules/display/hud.hpp"
+#include "client/modules/misc/fastloot.hpp"
+#include "client/modules/visuals/item_icons.hpp"
 #include "client/modules/combat/prediction.hpp"
 namespace internal_client {
 using Address=uintptr_t;
@@ -28,7 +30,9 @@ struct Frame {
     ULONGLONG sample_tick{};client_gui::prediction::Ballistics ballistics;
 };
 struct Session {
-    DWORD pid{};
+    DWORD pid{};unsigned layout_version{};
+    Address sprite_cache_owner{},sprite_cache{},resource_location{},sprite{},sprite_holder{},linked_entry{};
+    Address loot_widget{},loot_slot{},widget_base{},container_model{},player_inventory{},timer{};
     Address item_stack{},nbt_compound{},nbt_map{},nbt_string{},nbt_int{};
     Address minecraft{}, klass_base{}, array_list{}, bounds{}, renderer{}, entity_base{};
     unsigned klass_shift{}, oop_shift{}, list_size{}, list_data{};
@@ -46,6 +50,8 @@ extern std::filesystem::path directory;
 extern std::shared_ptr<const Frame> latest_frame;
 extern Session session;
 void load_session();
+bool resolve_item_icon(const std::string&,client_gui::items::Icon&);
+client_gui::fastloot::Context loot_context();
 std::shared_ptr<const Frame> sample();
 void refresh_camera(Frame&);
 void update_game_effects(bool restore=false);

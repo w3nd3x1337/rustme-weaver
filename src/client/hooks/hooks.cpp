@@ -1,3 +1,12 @@
+#include "client/modules/visuals/ambience.hpp"
+#include "client/modules/visuals/fov.hpp"
+#include "client/modules/visuals/aspect.hpp"
+#include "client/modules/visuals/saturation.hpp"
+#include "client/modules/visuals/viewmodel.hpp"
+#include "client/modules/visuals/particles.hpp"
+#include "client/modules/misc/fastloot.hpp"
+#include "client/modules/movement/timer.hpp"
+#include "client/modules/movement/assist.hpp"
 #include "client/modules/movement/freecam.hpp"
 #include "client/modules/movement/screenwalk.hpp"
 #include "api/managers/binds/bindManager.hpp"
@@ -141,9 +150,10 @@ unsigned render_pending() {
     if(!client_gui::freecam::enabled||!shared||!shared->world||!shared->camera_valid||GetTickCount64()-shared->sample_tick>250)client_gui::freecam::reset();
     if(!shared)client_gui::display::set_data({});else client_gui::display::set_scene_data(shared->hud);
     if (!client_gui::begin_frame(wglGetCurrentDC(), directory, drawing_enabled)) return 0;
-    inside_draw = true;update_game_effects();client_gui::fullbright::update();
+    inside_draw = true;client_gui::saturation::apply();update_game_effects();client_gui::fullbright::update();
     static client_gui::prediction::Tracker velocity_tracker;static Address velocity_world{};
     unsigned rendered = 0;
+    if(!shared){client_gui::fastloot::release();client_gui::particles::clear();}
     if(shared) {
         Frame frame=*shared;refresh_camera(frame);if(frame.world!=velocity_world){velocity_tracker.reset();velocity_world=frame.world;}
         if(frame.camera_valid) {
@@ -185,6 +195,7 @@ unsigned render_pending() {
                 }
             }
             for(const auto& entity:frame.entities){double dx=(entity.min.x+entity.max.x)/2-frame.origins[0].x,dz=(entity.min.z+entity.max.z)/2-frame.origins[0].z,dy=(entity.min.y+entity.max.y)/2-frame.origins[0].y,x=axis?dz:dx,z=axis?dx:dz;auto& v=frame.camera_matrix;double ex=v[0]*x+v[4]*dy+v[8]*z+v[12],ey=v[1]*x+v[5]*dy+v[9]*z+v[13],ez=v[2]*x+v[6]*dy+v[10]*z+v[14];double error=ez<0?std::hypot(ex,ey)/-ez:1e30;if(error<best_hover&&drawn.count(entity.address)){best_hover=error;hud.target={entity.name,static_cast<float>(std::hypot(std::hypot(dx,dz),dy))};}}
+            client_gui::particles::step(frame,axis);
             client_gui::display::set_data(std::move(hud));
             client_gui::draw_arrows(targets);
             client_gui::aim::draw_fov(frame.projection_matrix);client_gui::aim::configure_control(frame.mouse_sensitivity,frame.base_fov,frame.invert_mouse,frame.camera_matrix,frame.projection_matrix,frame.input_valid);client_gui::aim::update(aim_targets);
@@ -192,18 +203,21 @@ unsigned render_pending() {
             if(box.context==wglGetCurrentContext()&&client_gui::draw_box(box.modelview,box.projection,box.viewport,box.width,box.height,box.depth,box.name,box.item,box.ammo))++rendered;
         }
     }
+    client_gui::fastloot::tick(GetForegroundWindow()==client_gui::detail::game_window,client_gui::detail::menu_open.load(),ImGui::GetIO().WantTextInput,shared&&client_gui::fastloot::enabled?loot_context():client_gui::fastloot::Context{});
     client_gui::end_frame();
     inside_draw = false;
     return rendered;
 }
+thread_local bool hand_pass=false,viewmodel_applied=false;
+void apply_viewmodel();
 void APIENTRY translate_f(GLfloat x, GLfloat y, GLfloat z) {
     CallbackGuard guard;
-    original_translate_f(x,y,z);
+    original_translate_f(x,y,z);apply_viewmodel();
     try { observe_translation(x,y,z); } catch (...) { inside_draw = false; }
 }
 void APIENTRY translate_d(GLdouble x, GLdouble y, GLdouble z) {
     CallbackGuard guard;
-    original_translate_d(x,y,z);
+    original_translate_d(x,y,z);apply_viewmodel();
     try { observe_translation(x,y,z); } catch (...) { inside_draw = false; }
 }
 void reset_hurt_sequence();
@@ -219,8 +233,8 @@ BOOL WINAPI swap(HDC dc) {
         toggle_held = toggle; stop_held = stop;
     }
     rendered_last_frame.store(render_pending());
-    reset_hurt_sequence();drawn.clear(); pending_boxes.clear();depth_targets.clear();depth_captured=false;client_gui::hands::end_frame();
-    client_gui::zoom::next_frame();
+    reset_hurt_sequence();hand_pass=false;viewmodel_applied=false;client_gui::viewmodel::reset();drawn.clear(); pending_boxes.clear();depth_targets.clear();depth_captured=false;client_gui::hands::end_frame();
+    client_gui::zoom::next_frame();client_gui::ambience::next_frame();
     return original_swap(dc);
 }
 
@@ -263,7 +277,7 @@ void APIENTRY load_f(const GLfloat* m){CallbackGuard guard;if(zoom_projection()&
 void APIENTRY mult_f(const GLfloat* m){CallbackGuard guard;if(zoom_projection()&&m){std::array<float,16> copy;std::copy_n(m,16,copy.begin());client_gui::zoom::projection(copy.data());original_mult_f(copy.data());}else original_mult_f(m);}
 void APIENTRY load_d(const GLdouble* m){CallbackGuard guard;if(zoom_projection()&&m){std::array<double,16> copy;std::copy_n(m,16,copy.begin());client_gui::zoom::projection(copy.data());original_load_d(copy.data());}else original_load_d(m);}
 void APIENTRY mult_d(const GLdouble* m){CallbackGuard guard;if(zoom_projection()&&m){std::array<double,16> copy;std::copy_n(m,16,copy.begin());client_gui::zoom::projection(copy.data());original_mult_d(copy.data());}else original_mult_d(m);}
-void APIENTRY frustum(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){CallbackGuard guard;if(zoom_projection()){std::array<double,16> m{};m[0]=m[5]=1;m[11]=-1;client_gui::zoom::projection(m.data());l/=m[0];r/=m[0];b/=m[5];t/=m[5];}original_frustum(l,r,b,t,n,f);}
+void APIENTRY frustum(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){CallbackGuard guard;if(zoom_projection()){std::array<double,16> m{};m[0]=(2*n)/(r-l);m[5]=(2*n)/(t-b);m[11]=-1;double x=m[0],y=m[5];client_gui::zoom::projection(m.data());l/=m[0]/x;r/=m[0]/x;b/=m[5]/y;t/=m[5]/y;}original_frustum(l,r,b,t,n,f);}
 
 
 
@@ -284,10 +298,26 @@ void APIENTRY rotate(GLfloat angle,GLfloat x,GLfloat y,GLfloat z){CallbackGuard 
  original_rotate(angle,x,y,z);if(s.phase)glGetDoublev(GL_MODELVIEW_MATRIX,s.after.data());
 }
 
+void apply_viewmodel() {
+    namespace vm=client_gui::viewmodel;
+    if(!hand_pass||viewmodel_applied||!vm::enabled||inside_draw||stop_requested.load())return;
+    if(!client_gui::ready()||wglGetCurrentContext()!=client_gui::detail::game_context)return;
+    GLint mode=0;glGetIntegerv(GL_MATRIX_MODE,&mode);
+    if(mode!=GL_MODELVIEW)return;
+    viewmodel_applied=true;
+    original_translate_f(vm::offset_x,vm::offset_y,vm::offset_z);
+    if(vm::pitch)original_rotate(vm::pitch,1,0,0);
+    if(vm::yaw)original_rotate(vm::yaw,0,1,0);
+    if(vm::roll)original_rotate(vm::roll,0,0,1);
+    float scale=vm::scale>.05f?vm::scale:.05f;
+    if(scale!=1)glScalef(scale,scale,scale);
+    vm::active.store(true);
+}
+
 using ClearFn=void(APIENTRY*)(GLbitfield);using OrthoFn=void(APIENTRY*)(GLdouble,GLdouble,GLdouble,GLdouble,GLdouble,GLdouble);
 ClearFn original_clear{};OrthoFn original_ortho{};
-void APIENTRY clear(GLbitfield flags){CallbackGuard guard;if(!inside_draw&&!stop_requested.load()&&flags==GL_DEPTH_BUFFER_BIT){try{capture_aim_depth();}catch(...){depth_targets.clear();depth_ready.store(false);}client_gui::hands::capture();}original_clear(flags);}
-void APIENTRY ortho(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){CallbackGuard guard;if(!inside_draw&&!stop_requested.load())client_gui::hands::composite();original_ortho(l,r,b,t,n,f);}
+void APIENTRY clear(GLbitfield flags){CallbackGuard guard;if(!inside_draw&&!stop_requested.load()&&flags==GL_DEPTH_BUFFER_BIT){try{capture_aim_depth();}catch(...){depth_targets.clear();depth_ready.store(false);}inside_draw=true;client_gui::ambience::draw();inside_draw=false;client_gui::hands::capture();hand_pass=true;viewmodel_applied=false;}original_clear(flags);}
+void APIENTRY ortho(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){CallbackGuard guard;if(!inside_draw&&!stop_requested.load()){client_gui::hands::composite();hand_pass=false;}original_ortho(l,r,b,t,n,f);}
 
 using BindTextureFn=void(APIENTRY*)(GLenum,GLuint);BindTextureFn original_bind_texture{};
 void APIENTRY bind_texture(GLenum target,GLuint id){CallbackGuard guard;if(inside_draw||stop_requested.load())original_bind_texture(target,id);else client_gui::fullbright::bind_texture(original_bind_texture,target,id);}

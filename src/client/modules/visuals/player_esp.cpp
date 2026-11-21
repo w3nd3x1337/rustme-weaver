@@ -53,7 +53,8 @@ void item_badge(ImVec2 anchor,const std::string& item,int ammo) {
  if(item.empty())return;
  const client_gui::items::Icon* icon=esp_item_icon?client_gui::items::find(item):nullptr;
  bool show_ammo=esp_item_ammo&&ammo>=0;
- if(!icon&&!show_ammo)return;
+ bool show_name=esp_item_icon&&!icon;
+ if(!icon&&!show_ammo&&!show_name)return;
  auto* draw=client_gui::draw_layer(client_gui::Layer::Esp);
  float size=std::round(esp_icon_size);
  float alpha=std::clamp(esp_color[3],0.0f,1.0f);
@@ -71,8 +72,10 @@ void item_badge(ImVec2 anchor,const std::string& item,int ammo) {
   draw->AddImage(static_cast<ImTextureID>(icon->atlas),lo,hi,{icon->u0,icon->v0},{icon->u1,icon->v1},IM_COL32(255,255,255,static_cast<int>(alpha*255)));
   y-=size+3;
  }
- if(!show_ammo)return;
- char text[16];std::snprintf(text,sizeof(text),"%d",ammo);
+ if(!show_ammo&&!show_name)return;
+ std::string label=show_name?item:std::string{};
+ if(show_ammo){if(!label.empty())label+=" ";label+=std::to_string(ammo);}
+ const char* text=label.c_str();
  ImFont* font=lunaris::ttf::at(regular,std::round(regular->FontSize*.8f));
  ImVec2 extent=font->CalcTextSizeA(font->FontSize,FLT_MAX,0,text);
  float pad=std::round(3*font->FontSize/15.0f);
