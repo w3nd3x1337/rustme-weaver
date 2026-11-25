@@ -12,7 +12,7 @@ namespace client_gui {
 namespace {
 GLuint arrow_texture{};bool texture_attempted=false;
 bool load_arrow(){if(arrow_texture)return true;if(texture_attempted)return false;texture_attempted=true;
- auto path=lunaris::assets::find(L"textures/triangle.png");if(path.empty())return false;
+ auto path=weaver::assets::find(L"textures/arrow.png");if(path.empty())return false;
  HRESULT init=CoInitializeEx(nullptr,COINIT_MULTITHREADED);struct CoScope{bool own;~CoScope(){if(own)CoUninitialize();}} scope{SUCCEEDED(init)};
  using Microsoft::WRL::ComPtr;ComPtr<IWICImagingFactory> factory;ComPtr<IWICBitmapDecoder> decoder;ComPtr<IWICBitmapFrameDecode> frame;ComPtr<IWICFormatConverter> converter;
  if(FAILED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory)))||FAILED(factory->CreateDecoderFromFilename(path.c_str(),nullptr,GENERIC_READ,WICDecodeMetadataCacheOnLoad,&decoder))||FAILED(decoder->GetFrame(0,&frame))||FAILED(factory->CreateFormatConverter(&converter))||FAILED(converter->Initialize(frame.Get(),GUID_WICPixelFormat32bppRGBA,WICBitmapDitherTypeNone,nullptr,0,WICBitmapPaletteTypeCustom)))return false;

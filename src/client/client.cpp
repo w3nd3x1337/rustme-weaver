@@ -1,16 +1,25 @@
-#include "client/modules/misc/fastloot.hpp"
-#include "client/modules/movement/freecam.hpp"
+#include "client/modules/movement/nofall.hpp"
+#include "client/modules/visuals/perspective.hpp"
+#include "client/modules/visuals/native_skins.hpp"
+#include "client/modules/combat/fastshoot.hpp"
+#include "client/modules/combat/hit_feedback.hpp"
+#include "client/modules/visuals/chams.hpp"
+#include "client/modules/visuals/item_icons.hpp"
+#include "client/modules/movement/assist.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "client/client.hpp"
+#include "client/ui/Menu/guiState.hpp"
+#include "client/modules/visuals/ambience.hpp"
 #include "client/hooks/hooks.hpp"
 #include "client/render/renderer.hpp"
 #include "client/modules/combat/aimbot.hpp"
 #include "client/modules/visuals/hands.hpp"
 #include "client/modules/movement/screenwalk.hpp"
 #include "client/game/latency.hpp"
-#include "client/ui/Menu/guiState.hpp"
 #include <gl/GL.h>
+#include "client/modules/movement/timer.hpp"
+#include "client/modules/misc/fastloot.hpp"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -35,24 +44,38 @@ void log_line(const std::string& text) {
 }
 void save_status(const std::string& error = {}) {
     auto frame = std::atomic_load(&latest_frame);
+    unsigned held_items=0;if(frame)for(const auto& entity:frame->entities)if(!entity.item.empty())++held_items;
     std::ofstream file(directory / L"internal-status.json");
     file << "{\"client\":\"weaver\",\"cameraValid\":" << (frame&&frame->camera_valid?"true":"false") << ",\"processId\":" << GetCurrentProcessId() << ",\"tick\":" << GetTickCount64() << ",\"running\":" << (running.load()?"true":"false")
          << ",\"enabled\":" << (drawing_enabled.load()?"true":"false") << ",\"players\":" << (frame?frame->total:0) << ",\"decoded\":" << (frame?frame->entities.size():0)
          << ",\"failed\":" << (frame?frame->failed:0) << ",\"renderedLastFrame\":" << rendered_last_frame.load() << ",\"swapCalls\":" << swap_count.load()
+         << ",\"heldItems\":"<<held_items<<",\"iconEntries\":"<<client_gui::items::registered()<<",\"worldMarkers\":"<<(frame?frame->markers.size():0)
+         << ",\"aimingValid\":"<<(frame&&frame->aiming_valid?"true":"false")<<",\"aiming\":"<<(frame&&frame->aiming?"true":"false")
+         << ",\"chamsEnabled\":"<<(client_gui::chams::enabled?"true":"false")<<",\"chamsCaptured\":"<<client_gui::chams::captured()<<",\"chamsBodyLists\":"<<(frame?frame->player_body_lists:0)<<",\"chamsArmorLists\":"<<(frame?frame->player_armor_lists:0)
+         << ",\"f5Ready\":"<<(client_gui::perspective::ready.load()?"true":"false")<<",\"f5Sent\":"<<client_gui::perspective::sent.load()
+         << ",\"skinEnabled\":"<<(client_gui::native_skins::enabled?"true":"false")<<",\"skinReady\":"<<(client_gui::native_skins::ready.load()?"true":"false")<<",\"skinBindings\":"<<client_gui::native_skins::bindings.load()<<",\"skinUploads\":"<<client_gui::native_skins::uploads.load()<<",\"skinRestores\":"<<client_gui::native_skins::restores.load()<<",\"skinMismatches\":"<<client_gui::native_skins::mismatches.load()<<",\"skinMaterialCount\":"<<(frame?frame->skin_textures.size():0)
+         << ",\"fastShootEnabled\":"<<(client_gui::fastshoot::enabled?"true":"false")<<",\"fastShootActive\":"<<(client_gui::fastshoot::active.load()?"true":"false")<<",\"fastShootOriginalRate\":"<<client_gui::fastshoot::original_rate.load()<<",\"fastShootLocalRate\":"<<client_gui::fastshoot::local_rate.load()
+         << ",\"chamsPasses\":"<<client_gui::chams::passes()<<",\"chamsFailed\":"<<(client_gui::chams::failed.load()?"true":"false")
          << ",\"translateCalls\":" << translate_count.load() << ",\"axis\":" << preferred_axis.load()
-         << ",\"chatOpen\":"<<(frame&&frame->hud.chat_open?"true":"false")<<",\"inputSettingsValid\":"<<(frame&&frame->input_valid?"true":"false")<<",\"recoilProfilePatched\":"<<(client_gui::detail::recoil_ready.load()?"true":"false")<<",\"fullbrightLightmapReady\":"<<(client_gui::detail::fullbright_ready.load()?"true":"false")
-         << ",\"freecamActive\":"<<(client_gui::freecam::active.load()?"true":"false")
          << ",\"movementBindingsValid\":"<<(movement_bindings_valid()?"true":"false")<<",\"movementOverrideActive\":"<<(movement_override_active()?"true":"false")<<",\"projectileProfileValid\":"<<(frame&&frame->ballistics.valid?"true":"false")<<",\"pingValid\":"<<(frame&&frame->ballistics.ping_valid?"true":"false")<<",\"projectileSpeedPerTick\":"<<(frame&&frame->ballistics.valid?frame->ballistics.speed_per_tick:0)<<",\"pingMs\":"<<(frame&&frame->ballistics.ping_valid?frame->ballistics.ping_ms:0)<<",\"pingMeasured\":"<<(frame&&frame->ballistics.ping_valid&&frame->ballistics.measured_ping?"true":"false")
          << ",\"metabolismValid\":"<<(frame&&frame->hud.status.valid?"true":"false")<<",\"handsPasses\":"<<client_gui::hands::passes()<<",\"hurtCancellations\":"<<hurt_cancel_count()
-         << ",\"aimInputError\":"<<client_gui::aim::last_error()<< ",\"aimDepthReady\":"<<(aim_depth_ready()?"true":"false")<<",\"aimVisiblePoints\":"<<aim_visible_points()<<",\"aimGainX\":"<<client_gui::aim::current_gain()[0]<<",\"aimGainY\":"<<client_gui::aim::current_gain()[1]<<",\"guiReady\":" << (client_gui::ready()?"true":"false") << ",\"guiOpen\":" << (client_gui::is_open()?"true":"false") << ",\"espBind\":" << client_gui::esp_bind() << ",\"error\":\"";
+         << ",\"lootSlots\":"<<client_gui::fastloot::available.load()<< ",\"lootClicks\":"<<client_gui::fastloot::sent.load()<< ",\"lootConfirmed\":"<<client_gui::fastloot::confirmed.load()<< ",\"lootFailed\":"<<client_gui::fastloot::failed.load()
+         << ",\"hitSoundReady\":"<<(client_gui::hit_feedback::source_ready.load()?"true":"false")<< ",\"hitSoundsPlayed\":"<<client_gui::hit_feedback::played.load()
+         << ",\"hitEvents\":"<<client_gui::hit_feedback::events.load()<<",\"hitSoundFailures\":"<<client_gui::hit_feedback::play_failures.load()
+         << ",\"noRecoilEnabled\":"<<(client_gui::detail::no_recoil_on?"true":"false")<<",\"noRecoilReady\":"<<(client_gui::detail::recoil_ready.load()?"true":"false")
+         << ",\"ambienceTimePreset\":"<<client_gui::ambience::time_preset<<",\"ambienceTimeReady\":"<<(client_gui::ambience::time_ready.load()?"true":"false")
+         << ",\"autoSprintActive\":"<<(client_gui::movement_assist::sprinting.load()?"true":"false")
+         << ",\"timerActive\":"<<(client_gui::timer::active.load()?"true":"false")<< ",\"timerMultiplier\":"<<client_gui::timer::multiplier<<",\"timerEnabled\":"<<(client_gui::timer::enabled?"true":"false")
+         << ",\"noFallReady\":"<<(client_gui::nofall::ready.load()?"true":"false")<<",\"noFallResets\":"<<client_gui::nofall::resets.load()<< ",\"aimInputError\":"<<client_gui::aim::last_error()<< ",\"guiReady\":" << (client_gui::ready()?"true":"false") << ",\"guiOpen\":" << (client_gui::is_open()?"true":"false") << ",\"espBind\":" << client_gui::esp_bind() << ",\"error\":\"";
     for (char c : error) { if (c == '"' || c == '\\') file << '\\'; if (static_cast<unsigned char>(c) >= 32) file << c; }
     file << "\"}";
 }
 
 DWORD WINAPI worker(void*) {
     try {
-        load_session();client_gui::items::set_resolver(&resolve_item_icon);
-        std::atomic_store(&latest_frame, std::shared_ptr<const Frame>{});
+        load_session();
+        try{std::atomic_store(&latest_frame,sample());}
+        catch(const std::exception& e){std::atomic_store(&latest_frame,std::shared_ptr<const Frame>{});log_line(std::string("initial sample: ")+e.what());}
         latency::start();client_gui::screen_walk::set_bridge(&update_screen_walk);install_hooks();
         log_line("hooks enabled");
         ULONGLONG last_status = 0;

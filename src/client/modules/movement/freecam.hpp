@@ -9,7 +9,7 @@ inline bool enabled=false;
 inline float speed=8.f;
 inline std::atomic<bool> active{false};
 struct Controller {
-    std::array<double,3> offset{},anchor{};
+    std::array<double,3> offset{}, anchor{};
     uintptr_t world{};
     double previous_time{};
     void reset(){offset={};anchor={};world=0;previous_time=0;}
@@ -19,7 +19,7 @@ struct Controller {
         if(!on||!current_world){reset();return false;}
         for(double value:view)if(!std::isfinite(value)){reset();return false;}
         for(double value:origin)if(!std::isfinite(value)){reset();return false;}
-        if(!std::isfinite(time)||!std::isfinite(units_per_second)||!std::isfinite(forward)||!std::isfinite(right)||!std::isfinite(up)){reset();return false;}
+        if(!std::isfinite(time)||!std::isfinite(units_per_second)){reset();return false;}
         if(world!=current_world){reset();world=current_world;anchor=origin;previous_time=time;}
         double dt=std::clamp(time-previous_time,0.,.1);previous_time=time;
         if(accept_input){

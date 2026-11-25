@@ -1,3 +1,4 @@
+#include "client/modules/visuals/perspective.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "client/ui/Menu/guiState.hpp"
@@ -12,6 +13,7 @@
 #include "client/modules/visuals/zoom.hpp"
 #include "client/modules/movement/screenwalk.hpp"
 #include "client/modules/display/hud.hpp"
+#include "client/modules/movement/freecam.hpp"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LPARAM);
 namespace client_gui::detail {
@@ -34,6 +36,11 @@ std::string bind_name(int key) {
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     WNDPROC previous = original_proc.load();
     if (!previous) return DefWindowProcW(window, message, wparam, lparam);
+    if((message==WM_KEYDOWN||message==WM_SYSKEYDOWN||message==WM_KEYUP||message==WM_SYSKEYUP)&&wparam==VK_F5){
+        if((message==WM_KEYDOWN||message==WM_SYSKEYDOWN)&&!(lparam&(1LL<<30))&&!menu_open.load()&&GetForegroundWindow()==window)client_gui::perspective::request();
+        return 0;
+    }
+    if(message==WM_INPUT){RAWINPUT raw{};UINT bytes=sizeof(raw);if(GetRawInputData((HRAWINPUT)lparam,RID_INPUT,&raw,&bytes,sizeof(RAWINPUTHEADER))!=(UINT)-1&&raw.header.dwType==RIM_TYPEKEYBOARD&&raw.data.keyboard.VKey==VK_F5)return DefWindowProcW(window,message,wparam,lparam);}
     if(message==WM_MOUSEWHEEL&&zoom::wheel((float)GET_WHEEL_DELTA_WPARAM(wparam)/WHEEL_DELTA))return 0;
     if (message == WM_KEYDOWN && wparam == VK_INSERT && !(lparam & (1LL << 30))) menu_open.store(!menu_open.load());
     if (message == WM_KILLFOCUS) menu_open.store(false);
@@ -51,6 +58,11 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
         if (message == WM_INPUT) return DefWindowProcW(window, message, wparam, lparam);
         return 0;
     }
+    if(freecam::active.load()&&!menu_open.load()){
+        if((message==WM_KEYDOWN||message==WM_SYSKEYDOWN)&&screen_walk::movement_key((int)wparam))return 0;
+        if(message==WM_LBUTTONDOWN||message==WM_RBUTTONDOWN||message==WM_LBUTTONDBLCLK||message==WM_RBUTTONDBLCLK)return 0;
+        if(message==WM_INPUT){RAWINPUT raw{};UINT bytes=sizeof(raw);if(GetRawInputData((HRAWINPUT)lparam,RID_INPUT,&raw,&bytes,sizeof(RAWINPUTHEADER))!=(UINT)-1&&raw.header.dwType==RIM_TYPEKEYBOARD&&!(raw.data.keyboard.Flags&RI_KEY_BREAK)&&screen_walk::movement_key(raw.data.keyboard.VKey))return DefWindowProcW(window,message,wparam,lparam);}
+    }
     if(client_gui::display::chat_open()&&!menu_open.load()&&(message==WM_LBUTTONDOWN||message==WM_LBUTTONUP)&&client_gui::display::captures_mouse((float)(short)LOWORD(lparam),(float)(short)HIWORD(lparam),message==WM_LBUTTONDOWN))return 0;
     return CallWindowProcW(previous, window, message, wparam, lparam);
 }
@@ -63,16 +75,16 @@ void process_events() {
   if(event.message==WM_KEYDOWN||event.message==WM_SYSKEYDOWN||event.message==WM_KEYUP||event.message==WM_SYSKEYUP){key=static_cast<int>(event.wparam);down=event.message==WM_KEYDOWN||event.message==WM_SYSKEYDOWN;changed=true;}
   if(event.message==WM_LBUTTONDOWN||event.message==WM_LBUTTONUP){key=VK_LBUTTON;down=event.message==WM_LBUTTONDOWN;changed=true;}
   if(event.message==WM_RBUTTONDOWN||event.message==WM_RBUTTONUP){key=VK_RBUTTON;down=event.message==WM_RBUTTONDOWN;changed=true;}
-  if(event.message==WM_MBUTTONDOWN||event.message==WM_MBUTTONUP){key=VK_MBUTTON;down=event.message==WM_MBUTTONDOWN;changed=true;if(down)lunaris::binds::mouseBind(VK_MBUTTON,menu_open.load());}
+  if(event.message==WM_MBUTTONDOWN||event.message==WM_MBUTTONUP){key=VK_MBUTTON;down=event.message==WM_MBUTTONDOWN;changed=true;if(down)weaver::binds::mouseBind(VK_MBUTTON,menu_open.load());}
   if(event.message==WM_XBUTTONDOWN||event.message==WM_XBUTTONUP){key=HIWORD(event.wparam)==XBUTTON1?VK_XBUTTON1:VK_XBUTTON2;down=event.message==WM_XBUTTONDOWN;changed=true;}
-  if(changed)lunaris::binds::keyEvent(key,down);
-  if(event.message==WM_MOUSEWHEEL)lunaris::binds::mouseBind(GET_WHEEL_DELTA_WPARAM(event.wparam)>0?-1:-2,menu_open.load());
-  if(event.message==WM_KILLFOCUS){lunaris::binds::clearKeys();lunaris::binds::cancelCapture();}
+  if(changed)weaver::binds::keyEvent(key,down);
+  if(event.message==WM_MOUSEWHEEL)weaver::binds::mouseBind(GET_WHEEL_DELTA_WPARAM(event.wparam)>0?-1:-2,menu_open.load());
+  if(event.message==WM_KILLFOCUS){weaver::binds::clearKeys();weaver::binds::cancelCapture();}
  }
 }
 
 void update_cursor() {
-    bool release = menu_open.load() && GetForegroundWindow() == game_window;
+    bool release = (menu_open.load() || client_gui::display::chat_open()) && GetForegroundWindow() == game_window;
     if (release) {
         if (!cursor_released) {
             saved_clip_valid = GetClipCursor(&saved_clip) != FALSE;

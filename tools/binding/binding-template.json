@@ -1,5 +1,5 @@
 {
-  "sourceDump": "live-metadata-20261121-10520",
+  "sourceDump": "live-remap-20261121-hitsound",
   "jvmTimestamp": 1212217361,
   "jvmSize": 35520512,
   "constantPoolVtableRva": "0xD37D70",
@@ -7,340 +7,265 @@
     {
       "key": "minecraftKlass",
       "name": "rustme/53841568683143",
-      "fieldCount": 97,
-      "statusBack": 56416,
-      "fieldBytes": "FgIAAGIBERJpEgETFIkaARUScQoBFhcNAgEYEm0SBRkaEnECARsSdQIBHB05AgEeEnkCASASfQIBIRKBEgEiEoUSBSMkEokCASUmjRIBJxKRAgEoHX0aAikqKxECASwSlQIBLRKZAgEuEp0SAS8dgQoBMBKhAgExEqUSATISqRIBMxKtAgE0ErECATUStRIBNhK5EgE3Er0CATgSwQECATkSxQESAToSyQECATsSzQESATwS0QECAT0UXQIBPhReQgE/EtUBAgFAEtkBAgFBFF8CAUIUYBIBQxLdAQIBRBRhAgFFKxkCAUYS4QECAUcUYgIBSBLlAQIBSRLpARIBShLtAQIBSxLxAQIBTB2FGgJNThJ1GgFPEvUBEgFQFGMCAVES+QECAVIS/QESAVMSwQICAVQSxQICAVUdPQIBVishAgFXFGQCAVgSyQICAVkSzQICAVoS0QICAVsS1QISAVwUZRIBXRRmAgFeEtkCAgFfHUECAWAS3QICAWEdRRIBYhRnAgFjEuECAgFkFGgCAWUS5QISAWYS6QISAWcdSQIBaBLtAgIBaR1NEgFqKykCAWsS8QISBWxtEvUCAgFuEvkCEgFvHVECAXArMQIBcRL9AgIBch1VAgFzEsEDAgF0EsUDAgF1EskDAgF2Es0DAgF3EtEDAgF4EtUDAgF5enkKAXsdWQIBfBLZAwIBfRLdAwIBfhLhAxIBAA=="
+      "fieldBytes": "FgIAAGIBERJpEgETFIkaARUScQoBFhcNAgEYEm0SBRkaEnECARsSdQIBHB05AgEeEnkCASASfQIBIRKBEgEiEoUSBSMkEokCASUmjRIBJxKRAgEoHX0aAikqKxECASwSlQIBLRKZAgEuEp0SAS8dgQoBMBKhAgExEqUSATISqRIBMxKtAgE0ErECATUStRIBNhK5EgE3Er0CATgSwQECATkSxQESAToSyQECATsSzQESATwS0QECAT0UXQIBPhReQgE/EtUBAgFAEtkBAgFBFF8CAUIUYBIBQxLdAQIBRBRhAgFFKxkCAUYS4QECAUcUYgIBSBLlAQIBSRLpARIBShLtAQIBSxLxAQIBTB2FGgJNThJ1GgFPEvUBEgFQFGMCAVES+QECAVIS/QESAVMSwQICAVQSxQICAVUdPQIBVishAgFXFGQCAVgSyQICAVkSzQICAVoS0QICAVsS1QISAVwUZRIBXRRmAgFeEtkCAgFfHUECAWAS3QICAWEdRRIBYhRnAgFjEuECAgFkFGgCAWUS5QISAWYS6QISAWcdSQIBaBLtAgIBaR1NEgFqKykCAWsS8QISBWxtEvUCAgFuEvkCEgFvHVECAXArMQIBcRL9AgIBch1VAgFzEsEDAgF0EsUDAgF1EskDAgF2Es0DAgF3EtEDAgF4EtUDAgF5enkKAXsdWQIBfBLZAwIBfRLdAwIBfhLhAxIBAA==",
+      "statusBack": 544
     },
     {
       "key": "cameraKlass",
       "name": "rustme/3584656696257",
-      "fieldCount": 10,
-      "statusBack": 64,
-      "fieldBytes": "NQAAAAsBBwhxGgEJCoUKAQsKiQoBDA11GgEOCo0KAQ8KkQoBEAh5GgERCpUKARIIfRoBExSBCgEA"
+      "fieldBytes": "NQAAAAsBBwhxGgEJCoUKAQsKiQoBDA11GgEOCo0KAQ8KkQoBEAh5GgERCpUKARIIfRoBExSBCgEA",
+      "statusBack": 64
     },
     {
       "key": "classKlass",
-      "name": "java/lang/Class",
-      "fieldCount": null,
-      "statusBack": null,
-      "fieldBytes": null
+      "name": "java/lang/Class"
     },
     {
       "key": "arrayListKlass",
-      "name": "java/util/ArrayList",
-      "fieldCount": 6,
-      "statusBack": 48,
-      "fieldBytes": "KAAAAAcB0APRA3kbAtMD1QM0gRsC1gMSD3EbASoPdRsBDg8VgQEzNBEDAQA="
+      "name": "java/util/ArrayList"
     },
     {
       "key": "boundsKlass",
       "name": "rustme/54652912848280",
-      "fieldCount": 6,
-      "statusBack": 40,
-      "fieldBytes": "IQAAAAcBCQoREgELChkSAQwKIRIBDQopEgEOCjESAQ8KORIBAA=="
+      "fieldBytes": "IQAAAAcBCQoREgELChkSAQwKIRIBDQopEgEOCjESAQ8KORIBAA==",
+      "statusBack": 40
     },
     {
       "key": "renderManagerKlass",
       "name": "rustme/21631099087",
-      "fieldCount": 22,
-      "statusBack": 128,
-      "fieldBytes": "cwAAABcBBwgRAgEJCkkCAQsMTQIBDQgZAgEOD1ESBRAREkUCARMSRgIBFBVVAgEWF1kSARgZXQIBGhthAgEcEkcCAR0PZRIFHh8IIQIBIBJIAgEhIg0CASMIKQIBJCJBAgElCDECASYbaQIBJwg5AgEoKW0CAQA="
+      "fieldBytes": "cwAAABcBBwgRAgEJCkkCAQsMTQIBDQgZAgEOD1ESBRAREkUCARMSRgIBFBVVAgEWF1kSARgZXQIBGhthAgEcEkcCAR0PZRIFHh8IIQIBIBJIAgEhIg0CASMIKQIBJCJBAgElCDECASYbaQIBJwg5AgEoKW0CAQA=",
+      "statusBack": 128
     },
     {
       "key": "directFloatBufferKlass",
-      "name": "java/nio/DirectFloatBufferU",
-      "fieldCount": 3,
-      "statusBack": 32,
-      "fieldBytes": "EwAAAAQBqiVxHQEGBzUTASQlctk+AQA="
+      "name": "java/nio/DirectFloatBufferU"
     },
     {
       "key": "directIntBufferKlass",
-      "name": "java/nio/DirectIntBufferU",
-      "fieldCount": 3,
-      "statusBack": 32,
-      "fieldBytes": "EwAAAAQBqiVxHQEGBzUTASQlctk+AQA="
+      "name": "java/nio/DirectIntBufferU"
     },
     {
       "key": "entityBaseKlass",
       "name": "rustme/65205184251",
-      "fieldCount": 94,
-      "statusBack": 544,
-      "fieldBytes": "FwIAAF8BGRoNAgEbGpkCARwdnQIBHh2hAgEfIPkBAgEhHaUCASIg+gECASMg+wECASQaqQIBJSbRAhIBJyD8AQIBKBqtAgEpKhECASssGQIBLSD9AQIBLiD+AQIBLyD/AQIBMCwhAgExMtUCAgEzKikCATQ1cRoBNiDAAgIBNxqxAgE4OdkCAgE6O90CAgE8GrUCAT0+4QICAT8qMQIBQCDBAgIBQTXlAgIBQkPpAgIBREXtAgIBRhq5AgFHIMICAgFILDkCAUkgwwICAUosQQIBSyxJAgFMIMQCAgFNTnUaBU9QUfECEgFSTnkaBVNULFECAVUsWQIBViyhCgFXHb0CAVggxQICAVkgxgICAVpbfRoBXE6BGgVdXiphAgFfIMcCAgFgLGkCAWFihRoFY2QgyAICAWVm9QICAWcgyQICAWgdwQECAWkscQIBaiDKAgIBa2z5AgIBbR2pCgFuIMsCAgFvLHkCAXAdxQECAXFOiRoFT3IayQECAXMazQECAXQsgQIBdRrRAQIBdlv9AgIBdx3VAQIBeCDMAgIBeR3ZAQIBeh3dAQIBexrhAQIBfCDNAgIBfR3lAQIBfn+NGgGATpEaBU+BgsEDAgGDHekBAgGEYsUDEgWFhiyJAgGHGu0BAgGIickDAgGKRZUaAYsa8QECAYyNzQMSBY6PIM4CAgGQTpkaBZGSHfUBAgGTIM8CAgGUKpECAQA="
+      "fieldBytes": "FwIAAF8BGRoNAgEbGpkCARwdnQIBHh2hAgEfIPkBAgEhHaUCASIg+gECASMg+wECASQaqQIBJSbRAhIBJyD8AQIBKBqtAgEpKhECASssGQIBLSD9AQIBLiD+AQIBLyD/AQIBMCwhAgExMtUCAgEzKikCATQ1cRoBNiDAAgIBNxqxAgE4OdkCAgE6O90CAgE8GrUCAT0+4QICAT8qMQIBQCDBAgIBQTXlAgIBQkPpAgIBREXtAgIBRhq5AgFHIMICAgFILDkCAUkgwwICAUosQQIBSyxJAgFMIMQCAgFNTnUaBU9QUfECEgFSTnkaBVNULFECAVUsWQIBViyhCgFXHb0CAVggxQICAVkgxgICAVpbfRoBXE6BGgVdXiphAgFfIMcCAgFgLGkCAWFihRoFY2QgyAICAWVm9QICAWcgyQICAWgdwQECAWkscQIBaiDKAgIBa2z5AgIBbR2pCgFuIMsCAgFvLHkCAXAdxQECAXFOiRoFT3IayQECAXMazQECAXQsgQIBdRrRAQIBdlv9AgIBdx3VAQIBeCDMAgIBeR3ZAQIBeh3dAQIBexrhAQIBfCDNAgIBfR3lAQIBfn+NGgGATpEaBU+BgsEDAgGDHekBAgGEYsUDEgWFhiyJAgGHGu0BAgGIickDAgGKRZUaAYsa8QECAYyNzQMSBY6PIM4CAgGQTpkaBZGSHfUBAgGTIM8CAgGUKpECAQA=",
+      "statusBack": 544
     },
     {
       "key": "worldBaseKlass",
       "name": "rustme/86090231052256",
-      "fieldCount": 39,
-      "statusBack": 216,
-      "fieldBytes": "0AAAACgBFRZBEgEXGA0SARobRQIBHB1JEgEeH00SASAhURIFIiMkVQIBJRgZAgEmJzkCASgpHQIBKhghAgErLFkCAS0pJQIBLic6AgEvMF0SBTEyMGECBTM0JzsCATU2ZRIBNzhpAgE5KSkCATo7bQIBPBgtAgE9PnESAT9AdRIBQSc8EgFCQ3kCAUQwfRIFRUYnPQIBRyc+AgFIMIESBTFJSoUCAUswiRIFRUwwjRIFRU1OERIBUTCREgVSUzCVEgUxVBgxAgFVKTUCAVYwmRIFMQA="
+      "fieldBytes": "0AAAACgBFRZBEgEXGA0SARobRQIBHB1JEgEeH00SASAhURIFIiMkVQIBJRgZAgEmJzkCASgpHQIBKhghAgErLFkCAS0pJQIBLic6AgEvMF0SBTEyMGECBTM0JzsCATU2ZRIBNzhpAgE5KSkCATo7bQIBPBgtAgE9PnESAT9AdRIBQSc8EgFCQ3kCAUQwfRIFRUYnPQIBRyc+AgFIMIESBTFJSoUCAUswiRIFRUwwjRIFRU1OERIBUTCREgVSUzCVEgUxVBgxAgFVKTUCAVYwmRIFMQA=",
+      "statusBack": 216
     },
     {
       "key": "stringKlass",
-      "name": "java/lang/String",
-      "fieldCount": null,
-      "statusBack": null,
-      "fieldBytes": null
+      "name": "java/lang/String"
     },
     {
       "key": "profileKlass",
-      "name": "com/mojang/authlib/GameProfile",
-      "fieldCount": 4,
-      "statusBack": 32,
-      "fieldBytes": "FwAAAAUBHyAREwEhIhUTASMkGRMBJSYNAwEA"
+      "name": "com/mojang/authlib/GameProfile"
     },
     {
       "key": "metabolismHolderKlass",
       "name": "rustme/58127030178",
-      "fieldCount": 3,
-      "statusBack": 32,
-      "fieldBytes": "EgAAAAQBBwhxGgEKC3UKAQwNeQoBAA=="
+      "fieldBytes": "EgAAAAQBBwhxGgEKC3UKAQwNeQoBAA==",
+      "statusBack": 32
     },
     {
       "key": "metabolismStateKlass",
       "name": "rustme/422801526304",
-      "fieldCount": 16,
-      "statusBack": 96,
-      "fieldBytes": "VQAAABEBBwgRAgEKCxUSAQ0IGQIBDgsdEgEPECECAREIJQIBEhMNAgEUFXHaPgUWFxMOAgEYGSkCARobLQIBHB0xAgEeHzUCASAIOQIBISI9AgEjJEECAQA="
+      "fieldBytes": "VQAAABEBBwgRAgEKCxUSAQ0IGQIBDgsdEgEPECECAREIJQIBEhMNAgEUFXHaPgUWFxMOAgEYGSkCARobLQIBHB0xAgEeHzUCASAIOQIBISI9AgEjJEECAQA=",
+      "statusBack": 96
     },
     {
       "key": "metabolismKlass",
       "name": "ru/rustme/network/metabolism/MetabolismStorage",
-      "fieldCount": 13,
-      "statusBack": 80,
-      "fieldBytes": "RQAAAA4BPEdxGgEVFjUTARdJDRMBGEkREwEZSRUTARpJGRMBG0kdEwEcSSETAR1JJRMBHkkpEwEfSS0TASBJMRMBSkt1GwVMAA=="
+      "fieldBytes": "RQAAAA4BPEdxGgEVFjUTARdJDRMBGEkREwEZSRUTARpJGRMBG0kdEwEcSSETAR1JJRMBHkkpEwEfSS0TASBJMRMBSkt1GwVMAA==",
+      "statusBack": 80
     },
     {
       "key": "appKlass",
       "name": "rustme/3363272224",
-      "fieldCount": 58,
-      "statusBack": 304,
-      "fieldBytes": "KAEAADsBCQo1AgELCjYCAQwNDQIBDgo3AgEPCjgCARAREQIBEgo5AgETCjoCARQKOwIBFQo8AgEWCj0CARcKPgIBGAo/AgEZCkACARoKQQIBGwpCAgEcCkMCAR0eYRIFHyAKRAIBISJlEgEjDRUCASQKRQIBJQpGAgEmERkCAScoaQIBKQpHAgEqER0CASsKSAIBLApJAgEtCkoCAS4RIQIBLzBtEgUxMgpLAgEzCkwCATQRJQIBNQpNAgE2Ck4CATcKTwIBOBEpAgE5ClACAToKUQIBOwpSAgE8ClMCAT0KVAIBPgpVAgE/ClYCAUAKVwIBQQpYAgFCMHECBTFDClkCAUQKWgIBRREtAgFGETECAUcKWwIBSApcAgFJCl0SAUtMdQIBTU55AgEA"
+      "fieldBytes": "KAEAADsBCQo1AgELCjYCAQwNDQIBDgo3AgEPCjgCARAREQIBEgo5AgETCjoCARQKOwIBFQo8AgEWCj0CARcKPgIBGAo/AgEZCkACARoKQQIBGwpCAgEcCkMCAR0eYRIFHyAKRAIBISJlEgEjDRUCASQKRQIBJQpGAgEmERkCAScoaQIBKQpHAgEqER0CASsKSAIBLApJAgEtCkoCAS4RIQIBLzBtEgUxMgpLAgEzCkwCATQRJQIBNQpNAgE2Ck4CATcKTwIBOBEpAgE5ClACAToKUQIBOwpSAgE8ClMCAT0KVAIBPgpVAgE/ClYCAUAKVwIBQQpYAgFCMHECBTFDClkCAUQKWgIBRREtAgFGETECAUcKWwIBSApcAgFJCl0SAUtMdQIBTU55AgEA",
+      "statusBack": 304
     },
     {
       "key": "settingsKlass",
       "name": "ru/rustme/settings/Settings",
-      "fieldCount": 8,
-      "statusBack": 56,
-      "fieldBytes": "KwAAAAkBPE1xGwEUFQ0TARobERMBHh8VEwEiIRkDASkqHRMBKywhAwFQUXkbAQA="
+      "fieldBytes": "KwAAAAkBPE1xGwEUFQ0TARobERMBHh8VEwEiIRkDASkqHRMBKywhAwFQUXkbAQA=",
+      "statusBack": 56
     },
     {
       "key": "mainSettingsKlass",
       "name": "ru/rustme/settings/data/MainSettingsCategory",
-      "fieldCount": 10,
-      "statusBack": 64,
-      "fieldBytes": "NQAAAAsBFhcNAwEYGRETARobFRMBHB0ZEwEeHx0TASAhIRMBIiMlEwEkJSkTASYnLRMBKCkxEwEA"
+      "fieldBytes": "NQAAAAsBFhcNAwEYGRETARobFRMBHB0ZEwEeHx0TASAhIRMBIiMlEwEkJSkTASYnLRMBKCkxEwEA",
+      "statusBack": 64
     },
     {
       "key": "keyCategoryKlass",
       "name": "ru/rustme/settings/data/KeyBindingsCategory",
-      "fieldCount": 44,
-      "statusBack": 232,
-      "fieldBytes": "3wAAAC0BFhcNEwEYFxETARkXFRMBGhcZEwEbFx0TARwXIRMBHRclEwEeFykTAR8XLRMBIBcxEwEhFzUTASIXORMBIxc9EwEkF0ETASUXRRMBJhdJEwEnF00TASgXURMBKRdVEwEqF1kTASsXXRMBLBdhEwEtF2UTAS4XaRMBLxdtEwEwF3ETATEXdRMBMhd5EwEzF30TATQXgRMBNReFEwE2F4kTATcXjRMBOBeREwE5F5UTAToXmRMBOxedEwE8F6ETAT0XpRMBPhepEwE/F60TAWxysRMBc3K1EwF2crkTAQA="
+      "fieldBytes": "3wAAAC0BFhcNEwEYFxETARkXFRMBGhcZEwEbFx0TARwXIRMBHRclEwEeFykTAR8XLRMBIBcxEwEhFzUTASIXORMBIxc9EwEkF0ETASUXRRMBJhdJEwEnF00TASgXURMBKRdVEwEqF1kTASsXXRMBLBdhEwEtF2UTAS4XaRMBLxdtEwEwF3ETATEXdRMBMhd5EwEzF30TATQXgRMBNReFEwE2F4kTATcXjRMBOBeREwE5F5UTAToXmRMBOxedEwE8F6ETAT0XpRMBPhepEwE/F60TAWxysRMBc3K1EwF2crkTAQA=",
+      "statusBack": 232
     },
     {
       "key": "keyNodeKlass",
       "name": "ru/rustme/settings/KeyBindNode",
-      "fieldCount": 1,
-      "statusBack": 16,
-      "fieldBytes": "CAAAAAIBFyMPEwEA"
+      "fieldBytes": "CAAAAAIBFyMPEwEA",
+      "statusBack": 16
     },
     {
       "key": "keyBindingKlass",
       "name": "rustme/528845149216731",
-      "fieldCount": 10,
-      "statusBack": 64,
-      "fieldBytes": "OQAAAAsBCgsNAgEMDR0SAQ4LEQIBDxBxGgUREg0hEgETFHUaBRUWF3kaBRgZCxUSARoUfRoFGxwdGQIBAA=="
+      "fieldBytes": "OQAAAAsBCgsNAgEMDR0SAQ4LEQIBDxBxGgUREg0hEgETFHUaBRUWF3kaBRgZCxUSARoUfRoFGxwdGQIBAA==",
+      "statusBack": 64
     },
     {
       "key": "fireHolderKlass",
       "name": "rustme/8895741983",
-      "fieldCount": 5,
-      "statusBack": 40,
-      "fieldBytes": "HAAAAAYBBwhxSgEKC3UaAQ0OeUoBDxB9GgEREoEaAQA="
+      "fieldBytes": "HAAAAAYBBwhxSgEKC3UaAQ0OeUoBDxB9GgEREoEaAQA=",
+      "statusBack": 40
     },
     {
       "key": "fireProfileKlass",
       "name": "ru/rustme/network/gun/FireProfilePacketData",
-      "fieldCount": 31,
-      "statusBack": 168,
-      "fieldBytes": "nwAAACABk6lxGgEXqxETARmshRMBGqyJEwEbrY0TAR2rGRMBHq4NEwEfqyETASCrKRMBIa+BEwEisDkTASOxkRMBJbA9EwEmsEETASewRRMBKLBJEwEpsE0TASqwURMBK7BVEwEssFkTAS2wXRMBLrBhEwEvrmUTATCuaRMBMa5tEwEysHETATOwdRMBNLB5EwE1sH0TATarMRMBsrN1GwW0AA=="
+      "fieldBytes": "nwAAACABk6lxGgEXqxETARmshRMBGqyJEwEbrY0TAR2rGRMBHq4NEwEfqyETASCrKRMBIa+BEwEisDkTASOxkRMBJbA9EwEmsEETASewRRMBKLBJEwEpsE0TASqwURMBK7BVEwEssFkTAS2wXRMBLrBhEwEvrmUTATCuaRMBMa5tEwEysHETATOwdRMBNLB5EwE1sH0TATarMRMBsrN1GwW0AA==",
+      "statusBack": 168
     },
     {
       "key": "networkInfoKlass",
       "name": "rustme/54791073207",
-      "fieldCount": 12,
-      "statusBack": 72,
-      "fieldBytes": "QAAAAA0BCwwNAgENDjUSAQ8QEQIBERIxAgETFDkCARUWPQIFFxgQGQIBGQwpAgEaG0ECARwdRQIBHgwtAgEfECECAQA="
+      "fieldBytes": "QAAAAA0BCwwNAgENDjUSAQ8QEQIBERIxAgETFDkCARUWPQIFFxgQGQIBGQwpAgEaG0ECARwdRQIBHgwtAgEfECECAQA=",
+      "statusBack": 72
     },
     {
       "key": "guiContainerKlass",
-      "name": "rustme/69616758063101",
-      "fieldCount": 21,
-      "statusBack": 120,
-      "fieldBytes": "bQAAABYBBwgoAgEJCG0CAQoLcRoBDA1FAgEOD3ECARANUQIBERJJAgETD3UCARQNVQIBFRZ5EgUXGA1ZAgEZCG4CARoNXQIBGwhvAgEcHX0CAR4NYQIBHw1lAgEgD4ECASENaQIBIh2FAgEjJIkCAQA="
+      "name": "rustme/3151415382",
+      "fieldBytes": "fgAAABgBCgt5GgEMDZUSAQ8QmRIBERKdEgETFKESARUWgRoBFxilEgUZGhtxGgEcHYUaAR4diRoBHyCpEgEhIq0SASMksRIBJSa1EgEnKJECASkquRIBKyy9EgEtEsEBEgEuL8UBAgExFo0aATIzyQESBTQ1Ns0BEgE3OHXaPgU5AA==",
+      "statusBack": 136
     },
     {
       "key": "chatKlass",
-      "name": "rustme/4109082963",
-      "fieldCount": 6,
-      "statusBack": 40,
-      "fieldBytes": "IQAAAAcBCwxFAgENDkkCAQ8QTQIBEQ5RAgESE3EaARQVVQIBAA=="
+      "name": "java/util/UUID"
     },
     {
       "key": "generalSettingsKlass",
       "name": "ru/rustme/settings/data/GeneralSettingsCategory",
-      "fieldCount": 18,
-      "statusBack": 104,
-      "fieldBytes": "XQAAABMBFhcNEwEYGRETARobFRMBHBsZEwEdGx0TAR4bIRMBHxslEwEgGykTASEbLRMBIhsxEwEjGzUTASQbORMBJRk9EwEmGUETAScZRRMBKBlJEwEpGU0TASoZURMBAA=="
+      "fieldBytes": "XQAAABMBFhcNEwEYGRETARobFRMBHBsZEwEdGx0TAR4bIRMBHxslEwEgGykTASEbLRMBIhsxEwEjGzUTASQbORMBJRk9EwEmGUETAScZRRMBKBlJEwEpGU0TASoZURMBAA==",
+      "statusBack": 104
     },
     {
       "key": "floatNodeKlass",
       "name": "ru/rustme/settings/FloatNode",
-      "fieldCount": 1,
-      "statusBack": 16,
-      "fieldBytes": "CAAAAAIBHSQpEwEA"
+      "fieldBytes": "CAAAAAIBHSQpEwEA",
+      "statusBack": 16
     },
     {
       "key": "boxedFloatKlass",
-      "name": "java/lang/Float",
-      "fieldCount": 15,
-      "statusBack": 104,
-      "fieldBytes": "XAAAABABmjuBGgJUnDuFGgKdnjuJGgKfoDuNGgIyoTuRGgISojuVGgKjpKWZGgKmp6WdGgKoqaWhGgKqq6WlGgKsraWpGgKukpNxGgWwOjsNEwGxsnkbArNcXa3ZPgEA"
+      "name": "java/lang/Float"
     },
     {
       "key": "booleanNodeKlass",
-      "name": "ru/rustme/settings/BooleanNode",
-      "fieldCount": null,
-      "statusBack": null,
-      "fieldBytes": null
+      "name": "ru/rustme/settings/BooleanNode"
     },
     {
       "key": "boxedBooleanKlass",
-      "name": "java/lang/Boolean",
-      "fieldCount": 5,
-      "statusBack": 40,
-      "fieldBytes": "HgAAAAYBHh9xGgEiH3UaAVhZeRoFYQwNDRMBYmOBGwJlAA=="
+      "name": "java/lang/Boolean"
     },
     {
       "key": "itemStackKlass",
       "name": "rustme/47381852728535",
-      "fieldCount": 15,
-      "statusBack": 88,
-      "fieldBytes": "TgAAABABCQodAgELDCECAQ0ODQIBDxAlEgEREikCARMUGQIBFRQaAgEWDhECARcUGwIBGBlxGgEaGy0CARwdMQIBHh91GgEgDhUCASEMNQIBAA=="
+      "fieldBytes": "TgAAABABCQodAgELDCECAQ0ODQIBDxAlEgEREikCARMUGQIBFRQaAgEWDhECARcUGwIBGBlxGgEaGy0CARwdMQIBHh91GgEgDhUCASEMNQIBAA==",
+      "statusBack": 88
     },
     {
       "key": "nbtCompoundKlass",
       "name": "rustme/24398136013",
-      "fieldCount": 3,
-      "statusBack": 32,
-      "fieldBytes": "EwAAAAQBDQ4NEgUPEBFxGgESE3UaAQA="
+      "fieldBytes": "EwAAAAQBDQ4NEgUPEBFxGgESE3UaAQA=",
+      "statusBack": 32
     },
     {
       "key": "nbtMapKlass",
-      "name": "it/unimi/dsi/fastutil/objects/Object2ObjectOpenHashMap",
-      "fieldCount": null,
-      "statusBack": null,
-      "fieldBytes": null
+      "name": "it/unimi/dsi/fastutil/objects/Object2ObjectOpenHashMap"
     },
     {
       "key": "nbtStringKlass",
       "name": "rustme/65933958453681",
-      "fieldCount": 1,
-      "statusBack": 16,
-      "fieldBytes": "CAAAAAIBBwgNAgEA"
+      "fieldBytes": "CAAAAAIBBwgNAgEA",
+      "statusBack": 16
     },
     {
       "key": "nbtIntKlass",
       "name": "rustme/1419770902",
-      "fieldCount": 1,
-      "statusBack": 16,
-      "fieldBytes": "CAAAAAIBBwgNAgEA"
+      "fieldBytes": "CAAAAAIBBwgNAgEA",
+      "statusBack": 16
     },
     {
       "key": "resourceLocationKlass",
       "name": "rustme/48671483751",
-      "fieldCount": 2,
-      "statusBack": 24,
-      "fieldBytes": "DQAAAAMBDA0NEgEODRESAQA="
+      "fieldBytes": "DQAAAAMBDA0NEgEODRESAQA=",
+      "statusBack": 24
     },
     {
       "key": "spriteKlass",
       "name": "rustme/41064419889183",
-      "fieldCount": 6,
-      "statusBack": 48,
-      "fieldBytes": "IgAAAAcBBwgNEgEJCiESBQsNDhESAQ8IFRIBEAgZEgERCB0SAQA="
+      "fieldBytes": "IgAAAAcBBwgNEgEJCiESBQsNDhESAQ8IFRIBEAgZEgERCB0SAQA=",
+      "statusBack": 48
+    },
+    {
+      "key": "linkedEntryKlass",
+      "name": "java/util/LinkedHashMap$Entry"
     },
     {
       "key": "spriteHolderKlass",
       "name": "rustme/46171188428124",
-      "fieldCount": 2,
-      "statusBack": 24,
-      "fieldBytes": "DQAAAAMBBwgRAgEJCg0SAQA="
-    },
-    {
-      "key": "linkedEntryKlass",
-      "name": "java/util/LinkedHashMap$Entry",
-      "fieldCount": 2,
-      "statusBack": 24,
-      "fieldBytes": "DwAAAAMBCgsdAQUNDgshAQUNAA=="
+      "fieldBytes": "DQAAAAMBBwgRAgEJCg0SAQA=",
+      "statusBack": 24
     },
     {
       "key": "timerKlass",
-      "name": "rustme/4336823891224",
-      "fieldCount": 5,
-      "statusBack": 40,
-      "fieldBytes": "HAAAAAYBBwgNAgEJChkCAQsIHQIBDA0RAgEOCCECAQA="
+      "name": "rustme/4336823891224"
     },
     {
       "key": "lootWidgetKlass",
       "name": "rustme/49549482975",
-      "fieldCount": 15,
-      "statusBack": 96,
-      "fieldBytes": "UwAAABABBwh9GgEJCqkCBQsNDq0SAQ8QcRoBEQihAgESE3UaARQVpQIBFgiBGgEXGLESARkaeRoBGwq1AgULHAq5AgUdHh+9EgEgIcEBAgEjGMUBEgEA"
+      "fieldBytes": "UwAAABABBwh9GgEJCqkCBQsNDq0SAQ8QcRoBEQihAgESE3UaARQVpQIBFgiBGgEXGLESARkaeRoBGwq1AgULHAq5AgUdHh+9EgEgIcEBAgEjGMUBEgEA",
+      "statusBack": 96
     },
     {
       "key": "lootSlotKlass",
       "name": "rustme/500061838474231",
-      "fieldCount": 5,
-      "statusBack": 40,
-      "fieldBytes": "HAAAAAYBCgsNAgEMCxECAQ0OHRIBDwsVAgEQCxkSAQA="
+      "fieldBytes": "HAAAAAYBCgsNAgEMCxECAQ0OHRIBDwsVAgEQCxkSAQA=",
+      "statusBack": 40
     },
     {
       "key": "widgetBaseKlass",
       "name": "rustme/23182894347",
-      "fieldCount": 41,
-      "statusBack": 232,
-      "fieldBytes": "3AAAACoBCQoxEgEMDSkCAQ4KNRIBDw0qAgEQETkCBRITDSsCARQVPRIBFhdBAgUYGQ0sAgEaDS0CARsKRRIBHB1JAgEeH00CBSAiClESASMkEQIBJSZVAgUnKB1ZAgEpF10CBSorHWECASwdZQIBLR1pAgEuF20CBRgvCnESATAxdRIFMjMNLgIBNBd5AgUYNR19AgE2F4ECBTc4OQ0CATodhQIBOwqJEgE8DS8CAT0NMAIBPh2NAgE/HZECAUAkGQIBQReVAgUYQiQhAgFDRHHaPgVFRgqZEgFHSJ0SAQA="
+      "fieldBytes": "3AAAACoBCQoxEgEMDSkCAQ4KNRIBDw0qAgEQETkCBRITDSsCARQVPRIBFhdBAgUYGQ0sAgEaDS0CARsKRRIBHB1JAgEeH00CBSAiClESASMkEQIBJSZVAgUnKB1ZAgEpF10CBSorHWECASwdZQIBLR1pAgEuF20CBRgvCnESATAxdRIFMjMNLgIBNBd5AgUYNR19AgE2F4ECBTc4OQ0CATodhQIBOwqJEgE8DS8CAT0NMAIBPh2NAgE/HZECAUAkGQIBQReVAgUYQiQhAgFDRHHaPgVFRgqZEgFHSJ0SAQA=",
+      "statusBack": 232
     },
     {
       "key": "containerModelKlass",
       "name": "rustme/2657647389",
-      "fieldCount": 9,
-      "statusBack": 64,
-      "fieldBytes": "NQAAAAoBCgsdEgUMDQ4hAgUPEAslEgUREhMNAgEUExECARUTFQIBFhcpAgUYGRctAgUaGxwZAgEA"
+      "fieldBytes": "NQAAAAoBCgsdEgUMDQ4hAgUPEAslEgUREhMNAgEUExECARUTFQIBFhcpAgUYGRctAgUaGxwZAgEA",
+      "statusBack": 64
     },
     {
       "key": "playerInventoryKlass",
       "name": "rustme/907683861060231",
-      "fieldCount": 9,
-      "statusBack": 64,
-      "fieldBytes": "NQAAAAoBCwwNAgENDhUSBQ8QDhkSBQ8REh0CARMOIRIFDxQMcRoCFRYMEQIBFxglEgUZGhspAgEA"
+      "fieldBytes": "NQAAAAoBCwwNAgENDhUSBQ8QDhkSBQ8REh0CARMOIRIFDxQMcRoCFRYMEQIBFxglEgUZGhspAgEA",
+      "statusBack": 64
     },
     {
-      "key": "spriteCacheOwnerKlass",
-      "name": "rustme/73374766123",
-      "fieldCount": 16,
-      "statusBack": 104,
-      "fieldBytes": "XAAAABEBBwhxGgUJCwx1GgUNDg95GgUQERJ9GgETFKEKARUWgRoBFwiFGgUYGRqJGgEbEo0aARwdqRoCHh8drRoCICEMkRoFIiMdsRoCJCUSlRoBJieZGgEoD50aBSkA"
+      "key": "hitMarkerKlass",
+      "name": "rustme/2588553685559"
     },
     {
-      "key": "spriteCacheKlass",
-      "name": "rustme/364528795947776",
-      "fieldCount": 4,
-      "statusBack": 40,
-      "fieldBytes": "GgAAAAUBCAkREgUKDA0VEgUODxANEgERDRkSBQ4A"
+      "key": "hitMarkerKindKlass",
+      "name": "ru/rustme/network/damage/HitMarkerKind"
     }
   ],
   "arrayListSize": 16,
-  "arrayListData": 20
+  "arrayListData": 20,
+  "unresolvedBindings": [
+    "chatKlass"
+  ]
 }

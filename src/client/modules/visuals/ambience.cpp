@@ -9,7 +9,9 @@
 #include <cmath>
 #include <stdexcept>
 namespace client_gui::ambience {
-bool enabled=false;int preset=0;float brightness=1,rotation=0;
+bool enabled=false;int preset=0,time_preset=0;float brightness=1,rotation=0;
+std::atomic<bool> time_ready{false};
+std::int64_t selected_time(int mode) noexcept{switch(mode){case 1:return 6000;case 2:return 12000;case 3:return 18000;default:return -1;}}
 namespace {
 std::array<GLuint,6> textures{};int loaded=-1,attempted=-1;bool drawn=false;std::string failure;
 const wchar_t* modes[]{L"pink",L"disaster",L"tornado",L"mist"};
@@ -24,7 +26,7 @@ void load(int mode){
  if(FAILED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory))))throw std::runtime_error("WIC initialization failed");
  glGenTextures(6,textures.data());
  for(int i=0;i<6;++i){
-  auto path=lunaris::assets::find(std::wstring(L"skybox/")+modes[mode]+L"/"+faces[i]+L".png");
+  auto path=weaver::assets::find(std::wstring(L"skybox/")+modes[mode]+L"/"+faces[i]+L".png");
   ComPtr<IWICBitmapDecoder> decoder;ComPtr<IWICBitmapFrameDecode> frame;ComPtr<IWICFormatConverter> converter;
   if(path.empty()||FAILED(factory->CreateDecoderFromFilename(path.c_str(),nullptr,GENERIC_READ,WICDecodeMetadataCacheOnLoad,&decoder))||FAILED(decoder->GetFrame(0,&frame))||FAILED(factory->CreateFormatConverter(&converter))||FAILED(converter->Initialize(frame.Get(),GUID_WICPixelFormat32bppRGBA,WICBitmapDitherTypeNone,nullptr,0,WICBitmapPaletteTypeCustom)))throw std::runtime_error("Sky PNG decoding failed");
   UINT w=0,h=0;if(FAILED(converter->GetSize(&w,&h))||!w||!h||w>4096||h>4096)throw std::runtime_error("Invalid sky PNG dimensions");
@@ -39,7 +41,7 @@ void vertex(int face,float u,float v){float a=(2*u-1)*100,b=(2*v-1)*100;glTexCoo
 const std::string& error(){return failure;}
 void next_frame(){drawn=false;}
 void draw(){
- if(drawn||!enabled||!detail::initialized.load()||wglGetCurrentContext()!=detail::game_context)return;
+ if(drawn||!enabled||preset==4||!detail::initialized.load()||wglGetCurrentContext()!=detail::game_context)return;
  std::array<double,16> projection{},view{};glGetDoublev(GL_PROJECTION_MATRIX,projection.data());glGetDoublev(GL_MODELVIEW_MATRIX,view.data());
  if(std::abs(projection[11]+1)>.01||std::abs(projection[15])>.01)return;
  for(double n:view)if(!std::isfinite(n))return;

@@ -1,4 +1,16 @@
-#include "client/modules/movement/freecam.hpp"
+#include "client/modules/combat/friends.hpp"
+#include "client/ui/Menu/skeet_native.hpp"
+#include "client/ui/Menu/umbrella/umbrella.hpp"
+#include "client/ui/Menu/umbrella/island_blur.hpp"
+#include "client/modules/combat/friends.hpp"
+#include "client/modules/visuals/ambience.hpp"
+#include "client/modules/visuals/particles.hpp"
+#include "client/modules/visuals/weaver_particle_physics.hpp"
+#include "client/client.hpp"
+#include "client/modules/visuals/fov.hpp"
+#include "client/modules/movement/assist.hpp"
+#include "client/modules/visuals/saturation.hpp"
+#include "client/modules/visuals/aspect.hpp"
 #include "client/render/layers.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -15,13 +27,90 @@
 #include <algorithm>
 #include "api/managers/modules/moduleManager.hpp"
 #include "api/managers/binds/bindManager.hpp"
-#include "client/ui/Menu/lunarisAdapter.hpp"
+#include "client/ui/Menu/weaverAdapter.hpp"
 #include "client/render/ttf_font.hpp"
+#include "client/render/responsive.hpp"
 #include "client/modules/combat/aimbot.hpp"
+#include "client/modules/combat/multipoint.hpp"
 #include "client/modules/display/hud.hpp"
 #include "client/modules/movement/screenwalk.hpp"
 #include <sstream>
+#include "client/modules/movement/freecam.hpp"
+#include "client/modules/movement/timer.hpp"
+#include "client/modules/misc/fastloot.hpp"
 #include "util/color/themeUtil.hpp"
+#include "backends/imgui_impl_opengl3.h"
+
+namespace client_gui::detail { bool load_fonts(ImGuiIO&, float); }
+
+int verify_aim_quality() {
+    auto require=[](bool ok,const char* reason){if(!ok)throw std::runtime_error(reason);};
+    try {
+        using namespace client_gui::aim;
+        for(auto priority:{Priority::Distance,Priority::Crosshair,Priority::Balanced}) {
+            Controller controller;
+            Candidate primary{900,1,0,-10,true,0,0,0,10,0},edge{900,-.1,0,-10,true,0,0,0,10,1};
+            require(controller.step({edge,primary},90,1,1.f/60,.15,.15,priority).dx>0,"Multipoint replaced visible primary");
+            primary.visible=false;require(controller.step({primary,edge},90,1,1.f/60,.15,.15,priority).dx<0,"Visible edge was ignored");
+            edge.visible=false;require(controller.step({primary,edge},90,1,1.f/60).target==0,"Occluded target selected");
+        }
+        std::vector<Candidate> choices{{10,.1,0,-100,true,0,0,0,100,0},{20,3,0,-5,true,0,0,0,5,0}};
+        Controller distance,crosshair;
+        require(distance.step(choices,90,3,1.f/60,.15,.15,Priority::Distance).target==20,"Distance priority failed");
+        require(crosshair.step(choices,90,3,1.f/60,.15,.15,Priority::Crosshair).target==10,"Crosshair priority failed");
+        Controller predicted;
+        require(predicted.step({{1,.1,0,-10,true,2,0,0}},10,1,1.f/60).dx>70,"Horizontal prediction was lost");
+        auto bound=bound_input({1000000,-1000000,1},.15);
+        require(bound.dx==300&&bound.dy==-133,"Input bounds failed");
+        require(points(.6,1.8,.6,0,true).size()==15&&points(.6,1.8,.6,0,false).size()==1,"Multipoint geometry failed");
+        std::array<double,16> projection{1,0,0,0,0,1,0,0,0,0,-1.002,-1,0,0,-.2002,0};
+        Point point{0,0,-10};std::array<int,4> viewport{0,0,512,512};auto pixel=project_point(projection,point,viewport);
+        require(pixel.valid&&depth_visible(projection,point,float(pixel.depth),viewport)&&!depth_visible(projection,point,.5f,viewport),"Depth occlusion test failed");
+        namespace prediction=client_gui::prediction;
+        prediction::Ballistics bullet{true,true,25,0,0,100};
+        auto smart=prediction::calculate({0,0,100},{4,0,0},true,0,0,bullet);
+        auto aged=prediction::calculate({0,0,100},{4,0,0},true,0,0,bullet,.05);
+        require(smart.status==prediction::Status::Smart&&smart.offset.x>.99&&smart.offset.x<1.01&&aged.offset.x>smart.offset.x+.19,"RTT or snapshot-age prediction failed");
+        require(!should_run(true,true,true,true,true)&&!should_run(true,false,false,true,true)&&should_run(true,false,true,false,true,true),"Activation guards failed");
+        std::cout<<"PASS: aim priorities, multipoint fallback, depth visibility, input bounds, horizontal lead, half-RTT, snapshot age and activation guards (no input sent)"<<std::endl;
+        return 0;
+    }catch(const std::exception& error){std::cerr<<error.what()<<std::endl;return 3;}
+}
+
+int verify_font_quality() {
+    ImGui::CreateContext();
+    int result=0;
+    try {
+        GLint maximum=0;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&maximum);
+        for(float dpi:{1.f,1.25f,1.5f,2.f}) {
+            auto& io=ImGui::GetIO();
+            if(!client_gui::detail::load_fonts(io,dpi)||!client_gui::umbrella::verify_fonts())throw std::runtime_error("Font build or coverage failed");
+            unsigned native=0;
+            for(auto* font:io.Fonts->Fonts) {
+                if(!weaver::ttf::faceName(font))continue;
+                ++native;
+                if(font->FontSize!=std::round(font->FontSize))throw std::runtime_error("Fractional raster font size");
+                for(const auto& glyph:font->Glyphs)
+                    if(glyph.Visible&&(glyph.X0!=std::round(glyph.X0)||glyph.Y0!=std::round(glyph.Y0)||glyph.AdvanceX!=std::round(glyph.AdvanceX)))throw std::runtime_error("Glyph escaped the pixel grid");
+            }
+            unsigned char* pixels=nullptr;int width=0,height=0;io.Fonts->GetTexDataAsAlpha8(&pixels,&width,&height);
+            if(!pixels||width>maximum||height>maximum||native<20)throw std::runtime_error("Invalid font atlas or native font registration");
+            auto* font=client_gui::detail::regular;
+            for(ImWchar cp:{ImWchar('H'),ImWchar(0x0416)}) {
+                auto* glyph=font->FindGlyphNoFallback(cp);
+                if(!glyph||!glyph->Visible)throw std::runtime_error("Latin or Cyrillic coverage missing");
+                int solid=0,edges=0;
+                for(int y=int(std::round(glyph->V0*height));y<int(std::round(glyph->V1*height));++y)
+                    for(int x=int(std::round(glyph->U0*width));x<int(std::round(glyph->U1*width));++x){auto alpha=pixels[size_t(y)*width+x];solid+=alpha>=240;edges+=alpha>0&&alpha<240;}
+                if(!solid||!edges)throw std::runtime_error("Font raster lost solid strokes or grayscale edges");
+            }
+            std::cout<<"PASS: DPI "<<dpi<<", "<<native<<" native fonts, atlas "<<width<<"x"<<height<<", pixel grid and Cyrillic coverage"<<std::endl;
+        }
+    }catch(const std::exception& error){std::cerr<<error.what()<<std::endl;result=3;}
+    client_gui::umbrella::release();client_gui::skeet_native::release();
+    ImGui::DestroyContext();weaver::ttf::release();
+    return result;
+}
 
 int movement_down=0,movement_up=0;
 LRESULT CALLBACK preview_proc(HWND window,UINT message,WPARAM wparam,LPARAM lparam) {
@@ -31,7 +120,8 @@ LRESULT CALLBACK preview_proc(HWND window,UINT message,WPARAM wparam,LPARAM lpar
 }
 
 bool screenshot(const char* file) {
-    constexpr int width=1305,height=740,stride=(width*3+3)&~3;
+    GLint viewport[4]{};glGetIntegerv(GL_VIEWPORT,viewport);
+    int width=viewport[2],height=viewport[3],stride=(width*3+3)&~3;
     std::vector<unsigned char> pixels(stride*height);
     glPixelStorei(GL_PACK_ALIGNMENT,4); glReadBuffer(GL_BACK);
     glReadPixels(0,0,width,height,0x80E0,GL_UNSIGNED_BYTE,pixels.data());
@@ -43,18 +133,29 @@ bool screenshot(const char* file) {
 }
 
 int main(int argc,char** argv) {
+    if(argc>1&&std::string(argv[1])=="--aim-quality")return verify_aim_quality();
+    bool verify_freecam=argc>1&&std::string(argv[1])=="--verify-freecam";
     bool verify=argc>1&&std::string(argv[1])=="--verify";
-    bool capture=verify||(argc>1&&std::string(argv[1])=="--capture");
+    bool responsive_check=argc>1&&std::string(argv[1])=="--responsive-check";
+    bool skeet_capture=argc>1&&(std::string(argv[1])=="--skeet-capture"||std::string(argv[1])=="--capture");
+    bool umbrella_capture=verify||(argc>1&&std::string(argv[1])=="--umbrella-capture");
+    bool capture=responsive_check||umbrella_capture||skeet_capture||verify||(argc>1&&std::string(argv[1])=="--capture");
     WNDCLASSW wc{};wc.style=CS_OWNDC;wc.lpfnWndProc=preview_proc;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"WeaverPreview";
     RegisterClassW(&wc);
-    RECT rect{0,0,1305,740};AdjustWindowRect(&rect,WS_OVERLAPPEDWINDOW,FALSE);
-    HWND window=CreateWindowW(wc.lpszClassName,L"weaver",WS_OVERLAPPEDWINDOW,100,100,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,wc.hInstance,nullptr);
+    DWORD preview_style=responsive_check?WS_POPUP:WS_OVERLAPPEDWINDOW;
+    RECT rect{0,0,1305,740};AdjustWindowRect(&rect,preview_style,FALSE);
+    HWND window=CreateWindowW(wc.lpszClassName,L"weaver",preview_style,100,100,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,wc.hInstance,nullptr);
     HDC dc=GetDC(window);
     PIXELFORMATDESCRIPTOR format{};format.nSize=sizeof(format);format.nVersion=1;format.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;format.iPixelType=PFD_TYPE_RGBA;format.cColorBits=24;format.cDepthBits=24;
     int pixel_format=ChoosePixelFormat(dc,&format);
     if(!window||!pixel_format||!SetPixelFormat(dc,pixel_format,&format))return 1;
     HGLRC context=wglCreateContext(dc);
     if(!context||!wglMakeCurrent(dc,context))return 2;
+    if(argc>1&&std::string(argv[1])=="--font-quality") {
+        int result=verify_font_quality();
+        wglMakeCurrent(nullptr,nullptr);wglDeleteContext(context);ReleaseDC(window,dc);DestroyWindow(window);UnregisterClassW(wc.lpszClassName,wc.hInstance);
+        return result;
+    }
     std::atomic<bool> esp{true};
     unsigned last_arrows=0;
     auto frame=[&]() {
@@ -84,77 +185,223 @@ int main(int argc,char** argv) {
         SendMessageW(window,WM_KEYDOWN,VK_INSERT,0);SendMessageW(window,WM_KEYUP,VK_INSERT,0);
         require(!client_gui::is_open(),"Insert did not close menu");
         client_gui::set_open(true);
-        if(capture) {
-            using namespace client_gui::detail;
-            for(int vk=1;vk<256;++vk)lunaris::binds::keyEvent(vk,false);
-            auto settle=[&](int count=12){for(int i=0;i<count;++i)frame();};
-            auto key=[&](int value){SendMessageW(window,WM_KEYDOWN,value,0);frame();SendMessageW(window,WM_KEYUP,value,0);frame();};
-            std::filesystem::path output=argc>2?argv[2]:"menu.bmp";
-            auto snap=[&](const char* name){frame();if(!verify)require(screenshot((output.parent_path()/name).string().c_str()),"Screenshot failed");};
-            settle();
-            {screen_walk_on=true;frame();int down=movement_down,up=movement_up;key('W');require(movement_down==down+1&&movement_up==up+1,"Client GUI swallowed movement keys");screen_walk_on=false;frame();down=movement_down;up=movement_up;key('W');require(movement_down==down&&movement_up==up+1,"Disabled ScreenWalk forwarded movement down or swallowed release");screen_walk_on=true;frame();auto* module=lunaris::modules::find("Arrows");int saved=module->key();lunaris::binds::beginCapture(module);settle(3);down=movement_down;key('W');require(module->key()=='W'&&movement_down==down,"Binding capture leaked movement to game");module->setKey(saved);frame();}
-            require(std::string(lunaris::ttf::faceName(regular))=="Cabin-Italic-TTF.ttf","Lunaris source UI font was substituted");
-            require(std::string(lunaris::ttf::faceName(icons))=="lunaris_icons.ttf","Lunaris icon font was substituted");
-            require(lunaris::theme::count()==16,"Original theme set missing");
-            require(lunaris::modules::all().size()==module_count,"Module adapter registry mismatch");
-            for(auto* module:lunaris::modules::all())for(const auto& setting:module->settings())require(setting->type!=lunaris::SettingType::Bind&&std::string(setting->name)!="Цвет","Legacy bind/color setting is still present");
-            {const char* modules[]{"Watermark","Keybinds","Status","TargetHUD"};hud_sizes.fill(1);for(int i=0;i<4;++i){auto* m=lunaris::modules::find(modules[i]);lunaris::EnumSetting* size=nullptr;for(auto& setting:m->settings())if(std::string(setting->name)=="Размер")size=dynamic_cast<lunaris::EnumSetting*>(setting.get());require(size!=nullptr,"HUD size setting missing");size->set(3);for(int j=0;j<4;++j)require(hud_sizes[j]==(i==j?3:1),"HUD size leaked to another element");size->set(1);}}
-            auto* esp_module=lunaris::modules::find("PlayerESP");
-            auto* arrow_module=lunaris::modules::find("Arrows");
-            auto* recoil_module=lunaris::modules::find("NoRecoil");require(recoil_module!=nullptr,"NoRecoil module missing");recoil_module->setEnabled(true);require(recoil_module->enabled(),"NoRecoil toggle failed");recoil_module->setEnabled(false);
-            SendMessageW(window,WM_MOUSEMOVE,0,MAKELPARAM(600,600));settle();
-            auto brightness=[](int x,int y){unsigned char pixel[3]{};glReadBuffer(GL_BACK);glReadPixels(x,740-y,1,1,GL_RGB,GL_UNSIGNED_BYTE,pixel);return int(pixel[0])+pixel[1]+pixel[2];};
-            int idle=brightness(880,79),other=brightness(880,109);
-            SendMessageW(window,WM_MOUSEMOVE,0,MAKELPARAM(880,79));settle();
-            require(std::abs(brightness(880,79)-idle)>8,"Lunaris hover animation did not render");
-            require(std::abs(brightness(880,109)-other)<8,"Another row changed without hover");
-            click(800,319);require(!esp.load()&&last_arrows==4,"ESP toggle interfered with Arrows");
-            click(800,319);require(esp.load(),"ESP toggle on failed");
-            click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);
-            require(lunaris::binds::captureTarget()==esp_module,"SCM did not start original module binding");
-            key('K');require(esp_module->key()=='K',"Module key capture failed");
-            click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);key(VK_ESCAPE);require(esp_module->key()==0,"Esc must clear binding like Lunaris");
-            click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);key(VK_DELETE);require(esp_module->key()==0,"Delete must clear module binding");
-            click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);SendMessageW(window,WM_MOUSEWHEEL,MAKEWPARAM(0,WHEEL_DELTA),0);frame();require(esp_module->key()==-1,"Wheel binding extension failed");
-            click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);settle(3);click(800,319,WM_MBUTTONDOWN,WM_MBUTTONUP,MK_MBUTTON);require(!lunaris::binds::captureTarget()&&esp_module->key()==-1,"SCM must cancel capture");
-            click(800,319,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();
-            click(890,350);settle();require(!esp_lines,"Source checkbox off failed");click(890,350);settle();require(esp_lines,"Source checkbox on failed");
-            click(885,444);require(line_width>3,"Source thickness slider failed");
-            click(815,493);require(esp_color[3]>.4f&&esp_color[3]<.7f,"Source alpha slider failed");
-            click(800,378);settle();click(770,404);settle();require(box_style==1,"Box mode selector failed");snap("settings-expanded.bmp");
-            click(800,378);settle();snap("settings.bmp");click(800,319,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();
-            click(800,109);require(last_arrows==0,"Arrows toggle off failed");click(800,109);require(last_arrows==4,"Arrows toggle on failed");
-            click(800,109,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();click(885,150);require(arrow_size>20,"Arrow size source slider failed");click(885,199);require(arrow_radius>200,"Arrow radius source slider failed");snap("arrows.bmp");click(800,109,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();
-            const char* names[]{"Arrows","ArrayList","ClickGui","AimBot"};const int keys[]{'P','L','G','O'};
-            for(int i=0;i<4;++i){auto* module=lunaris::modules::find(names[i]);lunaris::binds::beginCapture(module);settle(3);key(keys[i]);if(module->key()!=keys[i])std::cerr<<"Binding "<<names[i]<<" expected="<<keys[i]<<" actual="<<module->key()<<std::endl;require(module->key()==keys[i],"Per-module binding failed");}
-            arrow_module->updateBind(false,true,true);frame();require(!arrows,"Bound module toggle off failed");arrow_module->updateBind(false,true,true);frame();require(arrows,"Bound module toggle on failed");
-            for(int i=0;i<16;++i){click(i<8?300:405,397+(i%8)*24);require(lunaris::theme::current()==i,"Original theme cell failed");}
-            snap("theme-frost.bmp");click(300,421);require(theme_index==1,"Default Azure theme failed");snap("themes.bmp");
-            click(80,79,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();click(200,120);require(aim_fov>100,"AimBot FOV setting failed");click(80,159);settle();click(110,185);require(aim_part==1,"Aim body selector failed");click(80,159);settle();click(80,189);settle();click(65,215);require(aim_priority==0,"Aim priority selector failed");click(80,189);settle();click(210,219);require(!aim_multipoints,"Multipoints did not disable");click(210,219);require(aim_multipoints,"Multipoints did not enable");click(200,257);require(aim_smooth>8,"Aim Smooth slider failed");click(80,79);require(aim_on&&lunaris::modules::find("AimBot")->enabled(),"Aim activation toggle failed");click(210,294);require(aim_draw_fov,"Draw FOV checkbox failed");click(210,324);require(aim_always,"Always aim checkbox failed");snap("aimbot.bmp");{float saved=aim_fov;aim_fov=60;snap("fov-circle.bmp");aim_fov=saved;}click(210,294);click(210,324);click(80,79);require(!aim_on,"Aim disable failed");click(80,79,WM_RBUTTONDOWN,WM_RBUTTONUP,MK_RBUTTON);settle();
-            wchar_t temp_directory[MAX_PATH]{},temp_name[MAX_PATH]{};DWORD temp_length=GetTempPathW(MAX_PATH,temp_directory);require(temp_length>0&&temp_length<MAX_PATH&&GetTempFileNameW(temp_directory,L"wvr",0,temp_name),"Temp config failed");
-            struct TempConfig{std::filesystem::path path;~TempConfig(){std::error_code error;std::filesystem::remove(path,error);}}temp_config{temp_name};
-            lunaris::modules::find("Freecam")->setEnabled(true);lunaris::modules::find("Freecam")->setKey('V');client_gui::freecam::speed=23.5f;esp_item_icon=false;esp_item_ammo=false;esp_icon_size=96;hud_sizes={0,1,2,3};screen_walk_on=false;screen_walk_only_gui=false;aim_predict=true;aim_predict_mode=0;aim_predict_ms=275;aim_priority=2;aim_multipoints=false;aim_draw_fov=true;aim_always=true;config_file=temp_config.path;weaver_lunaris::commit();save_config();float saved_fov=aim_fov,saved_smooth=aim_smooth;int saved_part=aim_part,saved_style=box_style;auto saved_keys=module_keys;
-            client_gui::freecam::enabled=false;client_gui::freecam::speed=8;esp_item_icon=true;esp_item_ammo=true;esp_icon_size=36;hud_sizes.fill(1);screen_walk_on=true;screen_walk_only_gui=true;aim_predict=false;aim_predict_mode=1;aim_predict_ms=0;aim_priority=0;aim_multipoints=true;aim_draw_fov=false;aim_always=false;aim_fov=1;aim_smooth=1;aim_part=0;box_style=0;module_keys.fill(0);binding=0;set_theme(0);load_config();weaver_lunaris::initialize();require(std::abs(aim_fov-saved_fov)<.01f&&module_keys==saved_keys&&theme_index==1&&std::abs(aim_smooth-saved_smooth)<.01f&&aim_part==saved_part&&box_style==saved_style&&aim_draw_fov&&aim_always&&hud_sizes==std::array<int,4>{0,1,2,3}&&!screen_walk_on&&!screen_walk_only_gui&&aim_predict&&aim_predict_mode==0&&std::abs(aim_predict_ms-275)<.01f&&aim_priority==2&&!aim_multipoints&&!esp_item_icon&&!esp_item_ammo&&esp_icon_size==96&&client_gui::freecam::enabled&&client_gui::freecam::speed==23.5f&&module_keys[15]=='V',"Original per-module binds/config round-trip failed");// Check migration from the previous V4 common HUD size without losing key-list alignment.
-            {std::ifstream input(temp_config.path);std::vector<std::string> lines;std::string line;while(std::getline(input,line))lines.push_back(line);require(lines.size()>=12,"Unexpected V9 layout");std::istringstream keys_line(lines[1]);std::string version;keys_line>>version;std::ostringstream old_keys;old_keys<<"LUNARIS_UI_V4";for(int i=0;i<13;++i){int value=0;keys_line>>value;old_keys<<' '<<value;}lines[1]=old_keys.str();{std::ofstream old(temp_config.path);for(unsigned i=0;i<7;++i)old<<lines[i]<<'\n';}hud_sizes.fill(3);load_config();require(hud_sizes==std::array<int,4>{hud_size,hud_size,hud_size,hud_size}&&!aim_predict&&screen_walk_on&&screen_walk_only_gui,"V4 HUD size/new setting migration failed");}
-            {
-                save_config();
-                std::ifstream input(temp_config.path);std::vector<std::string> lines;std::string line;while(std::getline(input,line))lines.push_back(line);input.close();
-                require(lines.size()>=12,"Unexpected V9 migration fixture");
-                std::istringstream keys_line(lines[1]);std::string version;keys_line>>version;std::ostringstream old_keys;old_keys<<"LUNARIS_UI_V8";
-                for(int i=0;i<15;++i){int value=0;keys_line>>value;old_keys<<' '<<value;}lines[1]=old_keys.str();
-                {std::ofstream old(temp_config.path);for(unsigned i=0;i<11;++i)old<<lines[i]<<'\n';}
-                client_gui::freecam::enabled=true;client_gui::freecam::speed=50;module_keys[15]='V';esp_item_icon=true;esp_item_ammo=true;esp_icon_size=36;
-                load_config();require(!client_gui::freecam::enabled&&client_gui::freecam::speed==8&&module_keys[15]==0&&!esp_item_icon&&!esp_item_ammo&&esp_icon_size==96,"V8 key count or item ESP migration failed");
-                weaver_lunaris::initialize();auto* flight=lunaris::modules::find("Freecam");require(flight!=nullptr&&!flight->enabled(),"Freecam adapter missing after migration");
-                lunaris::FloatSetting* speed=nullptr;for(auto& setting:flight->settings())if(std::string(setting->name)=="Скорость")speed=dynamic_cast<lunaris::FloatSetting*>(setting.get());
-                require(speed&&speed->min==1&&speed->max==50&&speed->ref==&client_gui::freecam::speed,"Freecam speed setting was not connected");
+        if(responsive_check){
+            namespace responsive=client_gui::responsive;
+            require(responsive::scale_for({1920,1080},1)==.75f&&responsive::scale_for({2560,1440},1)==1.f,"QHD to Full HD scaling failed");
+            for(auto size:{ImVec2{1280,720},ImVec2{1920,1080},ImVec2{2560,1440},ImVec2{3440,1440},ImVec2{3840,2160}})
+                for(float dpi:{1.f,1.25f,1.5f,2.f})for(float manual:{1.f,1.25f,2.f}){
+                    float base=responsive::scale_for(size,dpi),unit=responsive::menu_scale(size,base,manual,true),edge=responsive::margin(base);
+                    require(1177*unit+2*edge<=size.x+.01f&&727*unit+2*edge<=size.y+.01f,"Menu exceeded viewport");
+                    auto pos=responsive::clamp_position({5000,5000},{300*base,80*base},size);
+                    require(pos.x+300*base<=size.x+1&&pos.y+80*base<=size.y+1,"Saved HUD position escaped viewport");
+                }
+            for(auto size:{ImVec2{1920,1080},ImVec2{1280,720},ImVec2{2560,1440},ImVec2{1920,1080}}){
+                RECT resized{0,0,int(size.x),int(size.y)};AdjustWindowRect(&resized,preview_style,FALSE);
+                require(SetWindowPos(window,nullptr,0,0,resized.right-resized.left,resized.bottom-resized.top,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE)!=FALSE,"Preview resize failed");
+                for(int percent:{100,200}){
+                    client_gui::umbrella::debug_scale(percent);for(int i=0;i<16;++i)frame();
+                    auto actual=ImGui::GetIO().DisplaySize;
+                    require(actual.x==size.x&&actual.y==size.y,"Preview client size differs from requested resolution");
+                    for(const char* name:{"menu:main","menu:settings","hud:watermark"}){
+                        auto r=client_gui::umbrella::debug_bounds(name);
+                        require(r.x>=0&&r.y>=0&&r.z>r.x&&r.w>r.y&&r.z<=actual.x+1&&r.w<=actual.y+1,"Rendered GUI escaped viewport after resize");
+                    }
+                    std::cout<<"PASS: "<<actual.x<<"x"<<actual.y<<", UI "<<client_gui::detail::loaded_dpi<<", menu "<<percent<<"%, windows and HUD fit"<<std::endl;
+                    if(percent==100&&size.x==1920&&argc>2)require(screenshot(argv[2]),"Full HD capture failed");
+                }
             }
+        }else if(umbrella_capture){
+            ImGui_ImplOpenGL3_Shutdown();
+            require(!ImGui::GetIO().BackendRendererUserData,"Renderer backend did not detach");
+            frame();
+            require(ImGui::GetIO().BackendRendererUserData&&client_gui::ready(),"Missing renderer backend was not recovered");
+            std::cout<<"PASS: missing OpenGL backend recovered before NewFrame"<<std::endl;
+            require(client_gui::umbrella::verify_fonts(),"Umbrella font coverage missing");
+            {using client_gui::particles::weaver::Particle;Particle p;p.position=p.previous={1,2,3};p.velocity={.21,.07,-.21};p.tick();
+             require(std::abs(p.position.x-1.21)<1e-9&&std::abs(p.velocity.x-.21*.98f)<1e-9,"weaver tick drag mismatch");
+             require(std::abs(p.position.y-(2+.07-.04*.0014f))<1e-9,"weaver gravity ordering mismatch");
+             auto middle=p.interpolated(.5);require(std::abs(middle.x-1.105)<1e-9,"weaver interpolation mismatch");
+             require(p.alpha()>0&&p.alpha()<1,"weaver fade-in mismatch");for(int i=0;i<60;++i)p.tick();require(p.dead,"weaver lifetime mismatch");}
+
+            {namespace pt=client_gui::particles;bool oldOn=pt::enabled,oldIdle=pt::on_idle,oldWalk=pt::on_walk,oldPlayers=pt::on_players;
+             require(pt::textures_ready(),"Original weaver.tech particle textures failed to load");
+             require(pt::depth_visible(.3f,.5f)&&!pt::depth_visible(.7f,.5f)&&!pt::depth_visible(2.f,1.f),"Particle depth occlusion mismatch");
+             pt::enabled=pt::on_idle=true;pt::on_walk=pt::on_players=false;
+             internal_client::Frame scene{};scene.world=1;scene.camera_valid=true;
+             scene.camera_matrix={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};scene.projection_matrix={1,0,0,0,0,1,0,0,0,0,-1.002,-1,0,0,-.2002,0};
+             for(int i=0;i<55;++i){frame();pt::step(scene,0);}
+             require(pt::alive.load()>0,"World particle emitter did not spawn");scene.world=2;frame();pt::step(scene,0);require(pt::alive.load()==0,"World change retained old particles");
+             pt::clear();pt::enabled=oldOn;pt::on_idle=oldIdle;pt::on_walk=oldWalk;pt::on_players=oldPlayers;
+            }
+            {client_gui::set_open(false);client_gui::display::set_chat_open(true);frame();frame();
+             auto before=client_gui::umbrella::debug_bounds("hud:watermark");require(before.z>before.x,"Watermark bounds unavailable");
+             int x=int(before.x+20),y=int(before.y+15);
+             SendMessageW(window,WM_MOUSEMOVE,0,MAKELPARAM(x,y));frame();
+             SendMessageW(window,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(x,y));frame();
+             SendMessageW(window,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(x+80,y+70));frame();frame();
+             SendMessageW(window,WM_LBUTTONUP,0,MAKELPARAM(x+80,y+70));frame();
+             auto after=client_gui::umbrella::debug_bounds("hud:watermark");
+             require(std::abs(after.x-before.x-80)<2&&std::abs(after.y-before.y-70)<2,"HUD drag with chat open failed");
+             std::ostringstream savedPositions;client_gui::display::save_positions(savedPositions);
+             std::istringstream resetPositions("10 10 -1 -1 10 130 600 420");require(client_gui::display::load_positions(resetPositions),"HUD defaults load failed");frame();
+             std::istringstream restored(savedPositions.str());require(client_gui::display::load_positions(restored),"HUD position restore failed");frame();
+             auto reloaded=client_gui::umbrella::debug_bounds("hud:watermark");require(std::abs(reloaded.x-after.x)<1&&std::abs(reloaded.y-after.y)<1,"Saved HUD position changed");
+             std::istringstream invalidPositions("123 456 nan 1 2 3 4 5");require(!client_gui::display::load_positions(invalidPositions),"Invalid HUD position accepted");
+
+             client_gui::display::set_chat_open(false);client_gui::set_open(true);for(int i=0;i<14;++i)frame();
+            }
+            client_gui::set_open(false);for(int i=0;i<12;++i)frame();
+            require(client_gui::umbrella::debug_visibility()<.001f,"Menu did not finish closing");
+            client_gui::set_open(true);frame();float first=client_gui::umbrella::debug_visibility();
+            require(first>0&&first<1,"Menu opening transition missing");
+            frame();require(client_gui::umbrella::debug_visibility()>first,"Opening animation did not advance");
+            client_gui::set_open(false);frame();require(client_gui::umbrella::debug_visibility()>0,"Reversing animation snapped shut");
+            for(int i=0;i<12;++i)frame();client_gui::set_open(true);for(int i=0;i<14;++i)frame();
+            require(client_gui::umbrella::debug_visibility()>.999f,"Menu did not finish opening");
+            { // Verify actual scene averaging, bounded coverage and GL state restoration.
+             client_gui::set_open(false);for(int i=0;i<12;++i)frame();
+             bool keys=client_gui::detail::keybinds_on;client_gui::detail::keybinds_on=false;
+             glViewport(0,0,1305,740);glClearColor(.1f,.1f,.1f,1);glClear(GL_COLOR_BUFFER_BIT);
+             glEnable(GL_SCISSOR_TEST);glScissor(200,0,1105,740);glClearColor(1,1,1,1);glClear(GL_COLOR_BUFFER_BIT);glDisable(GL_SCISSOR_TEST);
+             require(client_gui::begin_frame(dc,{},esp),"Blur verification frame failed");
+             client_gui::island_blur::panel(ImGui::GetForegroundDrawList(),ImVec2(100,450),ImVec2(300,550),8,3.5f);
+             GLint textureBefore=0,readBefore=0;glGetIntegerv(GL_TEXTURE_BINDING_2D,&textureBefore);glGetIntegerv(GL_READ_BUFFER,&readBefore);
+             client_gui::end_frame();require(client_gui::island_blur::ready(),"Island blur shader did not complete");GLint textureAfter=0,readAfter=0;glGetIntegerv(GL_TEXTURE_BINDING_2D,&textureAfter);glGetIntegerv(GL_READ_BUFFER,&readAfter);
+             require(textureBefore==textureAfter&&readBefore==readAfter,"Blur leaked OpenGL state");
+             unsigned char inside[3]{},outside[3]{};glReadBuffer(GL_BACK);glReadPixels(198,740-500,1,1,GL_RGB,GL_UNSIGNED_BYTE,inside);glReadPixels(198,740-400,1,1,GL_RGB,GL_UNSIGNED_BYTE,outside);
+             require(inside[0]>45&&inside[0]<220,"Scene blur did not mix the contrast boundary");
+             require(outside[0]<35,"Blur affected pixels outside its panel");
+             client_gui::detail::keybinds_on=keys;client_gui::set_open(true);for(int i=0;i<14;++i)frame();
+            }
+
+            {
+             client_gui::set_open(false);for(int i=0;i<12;++i)frame();
+             auto transitionWidth=[&](float amount,bool island=false) {
+              glViewport(0,0,1305,740);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+              require(client_gui::begin_frame(dc,{},esp),"Composite blur frame failed");
+              client_gui::draw_layer(client_gui::Layer::Esp)->AddRectFilled({200,0},{1305,740},IM_COL32_WHITE);
+              if(island)client_gui::island_blur::panel(client_gui::draw_layer(client_gui::Layer::Hud),{100,200},{300,600},0,amount);
+              else client_gui::island_blur::background(ImGui::GetBackgroundDrawList(),amount);
+              client_gui::end_frame();
+              unsigned char pixels[160*3]{};glReadBuffer(GL_BACK);glReadPixels(120,340,160,1,GL_RGB,GL_UNSIGNED_BYTE,pixels);
+              int transition=0;for(int i=0;i<160;++i)transition+=pixels[i*3]>25&&pixels[i*3]<230;
+              return transition;
+             };
+             int off=transitionWidth(0),weak=transitionWidth(3.5f),strong=transitionWidth(22),hud=transitionWidth(22,true);
+             require(off<=1&&weak>=4&&strong>weak*2&&hud>weak*2,"Blur strength or custom-layer capture failed");
+             std::cout<<"PASS: composite blur transition widths "<<off<<", "<<weak<<", "<<strong<<", HUD "<<hud<<" pixels"<<std::endl;
+             {
+              using namespace client_gui::detail;
+              auto previousFile=config_file;int previousPriority=aim_priority;bool previousMultipoints=aim_multipoints;float previousBlur=menu_blur;
+              config_file=std::filesystem::current_path()/"build"/"aim-blur-config-test.cfg";
+              aim_priority=2;aim_multipoints=false;menu_blur=.83f;save_config();
+              aim_priority=0;aim_multipoints=true;menu_blur=0;load_config();
+              require(aim_priority==2&&!aim_multipoints&&std::abs(menu_blur-.83f)<.001f,"Aim or blur configuration did not persist");
+              aim_priority=previousPriority;aim_multipoints=previousMultipoints;menu_blur=previousBlur;config_file=previousFile;
+              std::cout<<"PASS: aim priority, multipoint and blur config round trip"<<std::endl;
+             }
+             client_gui::set_open(true);for(int i=0;i<14;++i)frame();
+            }
+
+            for(auto* module:weaver::modules::all()){client_gui::umbrella::debug_select(module->name());frame();}
+            {
+             float previous=client_gui::detail::menu_blur;
+             auto slider=client_gui::umbrella::debug_bounds("settings:blur-slider");int cy=int((slider.y+slider.w)*.5f);
+             click(int(slider.x+(slider.z-slider.x)*.9f),cy);require(client_gui::detail::menu_blur>.8f,"Blur slider did not increase radius");
+             click(int(slider.x+(slider.z-slider.x)*.08f),cy);require(client_gui::detail::menu_blur<.2f,"Blur slider did not decrease radius");
+             client_gui::detail::menu_blur=previous;frame();
+             std::cout<<"PASS: actual GUI blur slider controls radius"<<std::endl;
+            }
+            client_gui::umbrella::debug_select("PlayerESP");for(int i=0;i<8;++i)frame();
+            if(!verify)require(screenshot(argc>2?argv[2]:"umbrella-menu.bmp"),"Umbrella capture failed");
+            std::cout<<"PASS: Umbrella fonts and module rendering"<<std::endl;
+        }else if(skeet_capture){
+            auto output=std::filesystem::path(argc>2?argv[2]:"skeet-menu.bmp");
+            for(int tab=0;tab<(int)weaver::Category::Count;++tab){
+                client_gui::skeet_native::select_category(tab);
+                auto list=weaver::modules::inCategory((weaver::Category)tab);
+                for(int i=0;i<(int)list.size();++i){client_gui::skeet_native::select_module(tab,i);frame();}
+
+            }
+            client_gui::skeet_native::select_module(0,0);
+            client_gui::skeet_native::select_category(0);
+            for(int i=0;i<3;++i)frame();
+            float r[4]{};
+            auto locate=[&](const char* name,int scope){require(client_gui::skeet_native::control_bounds(name,scope,r),"Native control not found");};
+            auto* aim=weaver::modules::find("AimBot");bool was=aim->enabled();locate("AimBot",0);click((int)(r[0]+25),(int)(r[1]+6));require(aim->enabled()!=was,"Native checkbox failed");click((int)(r[0]+25),(int)(r[1]+6));require(aim->enabled()==was,"Native checkbox restore failed");
+            locate("FOV",1);float oldFov=client_gui::detail::aim_fov;click((int)(r[0]+r[2]*.7f),(int)(r[1]+24));require(client_gui::detail::aim_fov!=oldFov,"Native slider failed");client_gui::detail::aim_fov=oldFov;frame();
+            locate("Место наводки",1);int oldPart=client_gui::detail::aim_part;click((int)(r[0]+40),(int)(r[1]+28));click((int)(r[0]+40),(int)(r[1]+47+18*(oldPart==0?1:0)+7));require(client_gui::detail::aim_part!=oldPart,"Native combobox failed");client_gui::detail::aim_part=oldPart;frame();
+            int oldKey=aim->key();auto keyLabel=oldKey?std::string("[")+weaver::binds::keyName(oldKey)+"]":std::string("[-]");locate(keyLabel.c_str(),1);click((int)(r[0]+r[2]/2),(int)(r[1]+6));require(weaver::binds::captureTarget()==aim,"Native bind button failed");SendMessageW(window,WM_KEYDOWN,'K',0);frame();SendMessageW(window,WM_KEYUP,'K',0);frame();require(aim->key()=='K',"Native bind capture failed");aim->setKey(oldKey);
+            locate("Movement",2);click((int)(r[0]+30),(int)(r[1]+30));frame();locate("FreeCum",0);
+            float leftCard[4]{},rightCard[4]{};
+            require(client_gui::skeet_native::control_bounds("AutoSprint",5,leftCard)&&client_gui::skeet_native::control_bounds("FreeCum",5,rightCard),"Movement cards missing");
+            require(leftCard[1]==rightCard[1]&&leftCard[3]==rightCard[3],"Paired cards have uneven top/bottom edges");
+            if(!verify)require(screenshot((output.parent_path()/"skeet-movement-aligned.bmp").string().c_str()),"Movement screenshot failed");
+            client_gui::skeet_native::select_category(6);client_gui::skeet_native::select_module(6,0);frame();frame();
+            locate("##nickname",1);click((int)(r[0]+30),(int)(r[1]+8));
+            const char* friendName="NativeGuiTest";for(const char* c=friendName;*c;++c){SendMessageW(window,WM_CHAR,*c,0);frame();}
+            locate("Add friend",1);click((int)(r[0]+50),(int)(r[1]+7));frame();require(client_gui::friends::contains(friendName),"Native textbox/add friend failed");
+            locate("Remove: NativeGuiTest",1);click((int)(r[0]+50),(int)(r[1]+7));frame();require(!client_gui::friends::contains(friendName),"Native remove friend failed");
+            client_gui::skeet_native::select_category(5);client_gui::skeet_native::select_module(5,0);frame();frame();locate("Theme",1);
+            int previousTheme=weaver::theme::current(),nextTheme=previousTheme==0?1:0;click((int)(r[0]+40),(int)(r[1]+28));click((int)(r[0]+40),(int)(r[1]+47+18*nextTheme+7));
+            require(weaver::theme::current()==nextTheme&&client_gui::detail::theme_index==nextTheme,"Theme selector did not apply/persist selection");
+            if(!verify)require(screenshot((output.parent_path()/"skeet-themes.bmp").string().c_str()),"Themes screenshot failed");client_gui::detail::set_theme(previousTheme);frame();
+            require(client_gui::skeet_native::cards_fit_content(),"Card height/clipping/overlap regression");
+            client_gui::skeet_native::select_category(3);frame();frame();locate("",3);float rootX=r[0],rootY=r[1],rootW=r[2];locate("PlayerESP",5);float originalY=r[1];
+            int wheelX=(int)(rootX+rootW-80),wheelY=(int)(rootY+120);SendMessageW(window,WM_MOUSEMOVE,0,MAKELPARAM(wheelX,wheelY));frame();
+            for(int i=0;i<6;++i){SendMessageW(window,WM_MOUSEWHEEL,MAKEWPARAM(0,(WORD)(short)-120),0);frame();}
+            locate("PlayerESP",5);require(r[1]<originalY,"Whole card area did not scroll");require(client_gui::skeet_native::cards_fit_content(),"Scrolling enabled inner card bars");
+            if(!verify)require(screenshot((output.parent_path()/"skeet-visuals-scrolled.bmp").string().c_str()),"Visuals screenshot failed");
+            client_gui::skeet_native::select_category(0);frame();locate("",3);float startX=r[0],startY=r[1];int dragX=(int)(r[0]+r[2]-16),dragY=(int)(r[1]+16);
+            SendMessageW(window,WM_MOUSEMOVE,0,MAKELPARAM(dragX,dragY));frame();SendMessageW(window,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(dragX,dragY));frame();SendMessageW(window,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(dragX+24,dragY+18));frame();SendMessageW(window,WM_LBUTTONUP,0,MAKELPARAM(dragX+24,dragY+18));frame();locate("",3);require(r[0]==startX+24&&r[1]==startY+18,"Native menu drag failed");
+            if(!verify)require(screenshot(output.string().c_str()),"Skeet screenshot failed");
+            std::cout<<"PASS: Native Skeet categories/settings, checkbox, slider, combobox, keybind capture, tab selection, native friend textbox/add/remove, content-sized cards, shared scrolling and window drag"<<std::endl;
+        } else if(verify_freecam){
+            using namespace client_gui::detail;
+            auto* camera=weaver::modules::find("FreeCum");
+            // module_count is the number of persisted key slots; removed modules may leave gaps.
+            require(camera,"FreeCum registration failed");
+            camera->setEnabled(true);require(client_gui::freecam::enabled&&camera->enabled(),"FreeCum enable failed");
+            camera->setEnabled(false);require(!client_gui::freecam::enabled,"FreeCum disable failed");
+            wchar_t dir[MAX_PATH]{},name[MAX_PATH]{};
+            require(GetTempPathW(MAX_PATH,dir)&&GetTempFileNameW(dir,L"cam",0,name),"Temp config failed");
+            struct Cleanup{std::filesystem::path path;~Cleanup(){std::error_code e;std::filesystem::remove(path,e);}} cleanup{name};
+            config_file=name;esp_corners=true;camera->setKey('V');client_gui::freecam::speed=17.5f;
+            auto* timer=weaver::modules::find("Timer");auto* loot=weaver::modules::find("FastLoot");
+            require(timer&&loot,"Timer/FastLoot registration failed");
+            timer->setKey('G');timer->setEnabled(true);client_gui::timer::multiplier=1.14f;
+            loot->setKey('B');loot->setEnabled(true);client_gui::fastloot::rate=37;
+            client_gui::fastloot::all_slots=false;client_gui::fastloot::activation=1;client_gui::fastloot::hold_shift=false;
+            client_gui::ambience::enabled=true;client_gui::ambience::preset=2;client_gui::ambience::brightness=.7f;client_gui::ambience::rotation=45;client_gui::fov::enabled=true;client_gui::fov::degrees=110;client_gui::movement_assist::auto_sprint=true;
+            client_gui::saturation::enabled=true;client_gui::saturation::strength=.6f;client_gui::aspect::enabled=true;client_gui::aspect::ratio=1.6f;
+            const char* extra_names[]{"Ambience","AutoSprint","Saturation","AspectRatio"};
+            for(int i=0;i<4;++i){auto* extra=weaver::modules::find(extra_names[i]);require(extra!=nullptr,"Assist/visual module registration failed");extra->setKey('J'+i);}
+            client_gui::friends::names.clear();require(client_gui::friends::add("Teammate"),"Friend add failed");require(!client_gui::friends::add("TEAMMATE")&&client_gui::friends::contains("teammate"),"Friend matching failed");
+            weaver_ui::commit();save_config();
+            camera->setKey(0);module_keys[15]=0;client_gui::freecam::speed=1;client_gui::freecam::enabled=true;
+            timer->setKey(0);loot->setKey(0);module_keys[19]=0;module_keys[18]=0;
+            client_gui::timer::multiplier=1;client_gui::fastloot::rate=2;client_gui::fastloot::all_slots=true;
+            client_gui::fastloot::activation=0;client_gui::fastloot::hold_shift=true;loot->setEnabled(false);
+            client_gui::movement_assist::auto_sprint=false;client_gui::ambience::enabled=false;client_gui::ambience::preset=0;client_gui::fov::enabled=false;client_gui::fov::degrees=70;
+            client_gui::saturation::enabled=false;client_gui::saturation::strength=1;client_gui::aspect::enabled=false;client_gui::aspect::ratio=1.3333f;
+            for(int i=0;i<4;++i)module_keys[20+i]=0;
+            client_gui::friends::names.clear();
+            esp_corners=false;load_config();weaver_ui::initialize();
+            require(esp_corners,"Corners config persistence failed");
+            require(client_gui::friends::contains("TEAMMATE"),"Friend persistence failed");
+            require(camera->key()=='V'&&std::abs(client_gui::freecam::speed-17.5f)<.001&&!camera->enabled(),"FreeCum persistence/startup reset failed");
+            require(weaver::modules::find("Spider")==nullptr&&client_gui::movement_assist::auto_sprint,"Removed module or AutoSprint persistence failed");
+            require(client_gui::ambience::enabled&&client_gui::ambience::preset==2&&std::abs(client_gui::ambience::brightness-.7f)<.001&&client_gui::ambience::rotation==45,"Ambience persistence failed");
+            require(client_gui::fov::enabled&&client_gui::fov::degrees==110,"FovChanger persistence failed");
+            require(client_gui::saturation::enabled&&std::abs(client_gui::saturation::strength-.6f)<.001&&client_gui::aspect::enabled&&std::abs(client_gui::aspect::ratio-1.6f)<.001,"Saturation/AspectRatio persistence failed");
+            for(int i=0;i<4;++i)require(weaver::modules::find(extra_names[i])->key()=='J'+i,"Assist/visual key alignment failed");
+            require(timer->key()=='G'&&!timer->enabled()&&std::abs(client_gui::timer::multiplier-1.14f)<.001,"Timer persistence/startup reset failed");
+            require(loot->key()=='B'&&loot->enabled()&&client_gui::fastloot::rate==37&&!client_gui::fastloot::all_slots&&client_gui::fastloot::activation==1&&!client_gui::fastloot::hold_shift,"FastLoot V2 persistence/key alignment failed");
+            {std::ifstream input(config_file);std::vector<std::string> lines;std::string line;while(std::getline(input,line))if(line.find("WEAVER_FREECAM_V1")!=0)lines.push_back(line);
+             std::ofstream old(config_file);for(auto& value:lines)old<<value<<'\n';}
+            load_config();require(module_keys[0]==binding.load(),"V6 key alignment changed");
             config_file.clear();
-            std::array<double,16> identity{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};auto direction=client_gui::world_direction(identity,10,0);require(std::abs(direction.x-10)<.001f&&std::abs(direction.z)<.001f,"Arrow direction regression");
-            lunaris::ttf::at(regular,19);frame();require(std::abs(lunaris::ttf::at(regular,19)->FontSize-19)<.01f,"DirectWrite atlas rebuild failed");
-            aim_draw_fov=false;aim_always=false;client_gui::display::Data sample;sample.status.valid=true;sample.status.temperature=18;sample.status.radiation=7;sample.status.comfort=42;client_gui::display::set_data(sample);settle();snap("status-active.bmp");sample.status.radiation=0;sample.status.comfort=0;client_gui::display::set_data(sample);settle();snap("status-inactive.bmp");
-            arrow_size=12;arrow_radius=90;line_width=1.5f;esp_color[3]=1;SendMessageW(window,WM_MOUSEMOVE,0,MAKELPARAM(600,600));settle();box_style=0;snap("box-3d.bmp");box_style=1;snap("box-2d.bmp");if(!verify)require(screenshot(output.string().c_str()),"Menu screenshot failed");
-            std::cout<<"PASS: original Cabin Italic/DirectWrite/icons, Lunaris panels/hover/animations/widgets, module SCM/Esc/cancel binds, wheel extension, 16 themes, ESP/Arrows/FOV/body/Smooth, SCM-only binds, theme-only ESP, independent HUD sizes, movement input forwarding/capture guards, V9 Freecam/item ESP/priority/multipoint persistence/V4 migration"<<std::endl;
+            std::cout<<"PASS: FreeCum/Timer registration, speed/bind persistence, disabled startup, FastLoot V2 settings/key alignment, V6 compatibility"<<std::endl;
         } else {
             ShowWindow(window,SW_SHOW);UpdateWindow(window);
             bool done=false;

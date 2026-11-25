@@ -6,42 +6,51 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_compile_definitions(UNICODE _UNICODE)
 if(MSVC)
   add_compile_options(/utf-8)
+  # Keep /showIncludes in one language so Ninja tracks changed headers.
+  set(CMAKE_CL_SHOWINCLUDES_PREFIX "Note: including file: ")
+  set(CMAKE_CXX_COMPILER_LAUNCHER "${CMAKE_CURRENT_SOURCE_DIR}/tools/autodumper/runtime/python.exe;${CMAKE_CURRENT_SOURCE_DIR}/tools/build/msvc_output.py")
+  set(CMAKE_C_COMPILER_LAUNCHER "${CMAKE_CXX_COMPILER_LAUNCHER}")
 endif()
-include_directories(src/lunaris src extern extern/imgui)
+include_directories(src/weaver src extern extern/imgui)
 add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
 set(GUI_SOURCES
-  src/lunaris/client/ui/Menu/clickgui.cpp
-  src/lunaris/client/ui/Menu/widgets.cpp
-  src/lunaris/client/render/ttf_font.cpp
-  src/lunaris/client/render/assets.cpp
-  src/lunaris/util/color/themeUtil.cpp
-  src/lunaris/api/managers/modules/moduleManager.cpp
-  src/lunaris/api/managers/binds/bindManager.cpp
-  src/lunaris/api/events/eventUtil.cpp
-  src/client/ui/Menu/lunarisAdapter.cpp
+  src/weaver/client/ui/Menu/clickgui.cpp
+  src/weaver/client/ui/Menu/widgets.cpp
+  src/weaver/client/render/ttf_font.cpp
+  src/weaver/client/render/assets.cpp
+  src/weaver/util/color/themeUtil.cpp
+  src/weaver/api/managers/modules/moduleManager.cpp
+  src/weaver/api/managers/binds/bindManager.cpp
+  src/weaver/api/events/eventUtil.cpp
+  src/client/ui/Menu/weaverAdapter.cpp
   src/client/ui/Menu/guiState.cpp
   src/client/ui/Menu/menuAdapter.cpp
   src/client/render/renderer.cpp
   src/client/render/layers.cpp
+  src/client/ui/Menu/umbrella/menu.cpp
+  src/client/ui/Menu/umbrella/font_data.cpp
+  src/client/ui/Menu/umbrella/island_blur.cpp
   src/client/modules/visuals/fullbright.cpp
   src/client/modules/visuals/player_esp.cpp
+  src/client/modules/visuals/item_icons.cpp
+  src/client/modules/visuals/particles.cpp
+  src/client/modules/misc/fastloot.cpp
+  src/client/modules/visuals/saturation.cpp
+  src/client/modules/visuals/ambience.cpp
   src/client/modules/combat/aimbot.cpp
   src/client/modules/movement/screenwalk.cpp
   src/client/modules/combat/prediction.cpp
   src/client/modules/visuals/arrows.cpp
   src/client/modules/display/arraylist.cpp
   src/client/modules/display/hud.cpp
-  src/client/modules/misc/fastloot.cpp
-  src/client/modules/visuals/ambience.cpp
-  src/client/modules/visuals/particles.cpp
-  src/client/modules/visuals/saturation.cpp
   src/client/modules/visuals/zoom.cpp
-  src/client/modules/visuals/item_icons.cpp
   src/client/modules/visuals/hands.cpp
-  src/lunaris/client/ui/hud/style.cpp
-  src/lunaris/client/ui/hud/impl/watermark.cpp
-  src/lunaris/client/ui/hud/impl/keybinds.cpp
-  src/lunaris/client/ui/hud/impl/targethud.cpp
+  src/client/modules/visuals/chams.cpp
+  src/client/modules/visuals/native_skins.cpp
+  src/weaver/client/ui/hud/style.cpp
+  src/weaver/client/ui/hud/impl/watermark.cpp
+  src/weaver/client/ui/hud/impl/keybinds.cpp
+  src/weaver/client/ui/hud/impl/targethud.cpp
   src/api/managers/binds/win32Input.cpp
   src/api/managers/config/configManager.cpp
   src/api/managers/modules/weaverRegistry.cpp
@@ -58,7 +67,30 @@ set(ENGINE_SOURCES
   src/client/game/latency.cpp
   src/client/hooks/hooks.cpp
 )
+add_library(skeet_ui STATIC
+  extern/skeet_ui/src/gui.cpp
+  extern/skeet_ui/src/gui_layout.cpp
+  extern/skeet_ui/src/scrollbar.cpp
+  extern/skeet_ui/src/textbox.cpp
+  extern/skeet_ui/src/widgets.cpp
+  extern/skeet_ui/src/combobox.cpp
+  extern/skeet_ui/src/button.cpp
+  extern/skeet_ui/src/menu_tree.cpp
+  extern/skeet_ui/src/menu_render.cpp
+  extern/skeet_ui/src/render_queue.cpp
+  extern/skeet_ui/src/font_cache.cpp
+  extern/skeet_ui/src/font_metrics.cpp
+  extern/skeet_ui/src/text_metrics.cpp
+  extern/skeet_ui/src/menu/window_render.cpp
+  extern/skeet_ui/src/menu/window_input.cpp
+  extern/skeet_ui/src/menu/window_events.cpp
+  src/client/ui/Menu/skeet_native.cpp
+)
+target_compile_features(skeet_ui PRIVATE cxx_std_20)
+target_include_directories(skeet_ui PRIVATE extern/skeet_ui/include)
+target_link_libraries(skeet_ui PUBLIC opengl32 user32)
 add_library(client_gui STATIC ${GUI_SOURCES})
+target_link_libraries(client_gui PUBLIC skeet_ui)
 target_link_libraries(client_gui PUBLIC opengl32 gdi32 user32 dwmapi imm32 dwrite windowscodecs ole32 iphlpapi ws2_32)
 add_library(minhook STATIC
   extern/minhook/src/buffer.c
@@ -68,16 +100,37 @@ add_library(minhook STATIC
 )
 add_library(weaver SHARED src/dllmain.cpp ${ENGINE_SOURCES})
 target_link_libraries(weaver PRIVATE client_gui minhook)
+if(MSVC)
+  target_link_options(weaver PRIVATE "/MAP:${CMAKE_CURRENT_BINARY_DIR}/weaver.map")
+endif()
 add_executable(Loader tools/loader/main.cpp)
-add_executable(RenderTest tests/render_test.cpp tests/item_esp_test.cpp ${ENGINE_SOURCES})
+add_executable(ReadProbe tools/autodumper/read_probe.cpp ${ENGINE_SOURCES})
+target_compile_definitions(ReadProbe PRIVATE WEAVER_LIVE_READ_TEST=1)
+target_link_libraries(ReadProbe PRIVATE client_gui minhook)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/render_test.cpp")
+add_executable(RenderTest tests/render_test.cpp ${ENGINE_SOURCES})
+target_compile_definitions(RenderTest PRIVATE WEAVER_LIVE_READ_TEST=1)
 target_link_libraries(RenderTest PRIVATE client_gui minhook)
+endif()
 add_executable(GuiPreview tools/preview/main.cpp)
 target_link_libraries(GuiPreview PRIVATE client_gui)
-foreach(target weaver Loader RenderTest GuiPreview)
+set(WEAVER_RUNTIME_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin/HudAim" CACHE PATH "Runtime output directory")
+set(RUNTIME_TARGETS weaver Loader GuiPreview ReadProbe)
+if(TARGET RenderTest)
+  list(APPEND RUNTIME_TARGETS RenderTest)
+endif()
+foreach(target ${RUNTIME_TARGETS})
   set_target_properties(${target} PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin/PressModules20261121/$<CONFIG>"
+    RUNTIME_OUTPUT_DIRECTORY "${WEAVER_RUNTIME_DIRECTORY}/$<CONFIG>"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin/$<CONFIG>")
 endforeach()
 enable_testing()
-add_test(NAME Renderer COMMAND RenderTest)
+if(TARGET RenderTest)
+  add_test(NAME Renderer COMMAND RenderTest)
+endif()
 add_test(NAME ClickGui COMMAND GuiPreview --verify)
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/silent_test.cpp")
+add_executable(SilentTest tests/silent_test.cpp)
+add_test(NAME SilentMathAndPacketImage COMMAND SilentTest)
+endif()

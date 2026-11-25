@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -8,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
@@ -15,9 +15,12 @@ namespace RustmeSnapshotEsp
 {
     public sealed class SessionConfig
     {
-        public int processId;public int layoutVersion;
+        public int processId;
         public string processStartUtcTicks;
         public string minecraftKlass;
+        public string timerKlass;
+        public string hitMarkerKlass,hitMarkerKindKlass,hitMarkerObject;
+        public string lootWidgetKlass,lootSlotKlass,widgetBaseKlass,containerModelKlass,playerInventoryKlass;
         public string cameraKlass;
         public string klassBase;
         public int klassShift;
@@ -33,14 +36,14 @@ namespace RustmeSnapshotEsp
         public string metabolismHolderKlass, metabolismStateKlass, metabolismKlass;
         public string appKlass,settingsKlass,mainSettingsKlass,keyCategoryKlass,keyNodeKlass,keyBindingKlass,fireHolderKlass,fireProfileKlass,networkInfoKlass;
         public string guiContainerKlass,chatKlass,generalSettingsKlass,floatNodeKlass,boxedFloatKlass,booleanNodeKlass,boxedBooleanKlass;
-        public string itemStackKlass,nbtCompoundKlass,nbtMapKlass,nbtStringKlass,nbtIntKlass,resourceLocationKlass,spriteKlass,spriteHolderKlass,linkedEntryKlass;
-        public string timerKlass,lootWidgetKlass,lootSlotKlass,widgetBaseKlass,containerModelKlass,playerInventoryKlass,spriteCacheOwnerKlass,spriteCacheKlass;
+        public string itemStackKlass,nbtCompoundKlass,nbtMapKlass,nbtStringKlass,nbtIntKlass;
+        public string resourceLocationKlass,spriteKlass,spriteHolderKlass,linkedEntryKlass;
         public int arrayListSize;
         public int arrayListData;
         public string sourceDump;
     }
 
-    public sealed class ClassTemplate { public string key; public string name; public int? statusBack; public int? fieldCount; public string fieldBytes; }
+    public sealed class ClassTemplate { public string key; public string name; public int? statusBack; public string fieldBytes; }
     public sealed class BindingTemplate { public string sourceDump; public uint jvmTimestamp; public int jvmSize; public string constantPoolVtableRva; public ClassTemplate[] classes; public int arrayListSize; public int arrayListData; }
 
     internal static class Native
@@ -55,35 +58,8 @@ namespace RustmeSnapshotEsp
         [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr window);
-        [DllImport("user32.dll")] internal static extern bool EnumWindows(EnumProc callback, IntPtr parameter);
-        [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
-        internal delegate bool EnumProc(IntPtr window, IntPtr parameter);
         [StructLayout(LayoutKind.Sequential)] internal struct Rect { internal int left, top, right, bottom; }
         [StructLayout(LayoutKind.Sequential)] internal struct MemoryInfo { internal ulong baseAddress, allocationBase; internal uint allocationProtect, alignment; internal ulong regionSize; internal uint state, protect, type, padding; }
-    }
-
-    internal static class GameProcess
-    {
-        internal static List<Process> Find(string title)
-        {
-            List<int> ids = new List<int>();
-            Native.EnumWindows(delegate(IntPtr window, IntPtr parameter) {
-                if (!Native.IsWindowVisible(window)) return true;
-                StringBuilder text = new StringBuilder(512);
-                Native.GetWindowText(window, text, text.Capacity);
-                if (!string.Equals(text.ToString(), title, StringComparison.Ordinal)) return true;
-                uint pid;
-                Native.GetWindowThreadProcessId(window, out pid);
-                if (!ids.Contains(unchecked((int)pid))) ids.Add(unchecked((int)pid));
-                return true;
-            }, IntPtr.Zero);
-            List<Process> result = new List<Process>();
-            foreach (int id in ids) {
-                try { result.Add(Process.GetProcessById(id)); } catch { }
-            }
-            return result;
-        }
     }
 
     internal sealed class Memory : IDisposable
@@ -126,9 +102,6 @@ namespace RustmeSnapshotEsp
         public void Dispose() { if (handle != IntPtr.Zero) { Native.CloseHandle(handle); handle = IntPtr.Zero; } }
     }
 
-// Снятие карты "имя иконки -> страница атласа и UV" из памяти игры (из EspClient.cs).
-// Запускается один раз при каждом старте, результат пишется в icons.txt.
-
     // Иконки предметов в ресурсах игры зашифрованы, но в памяти они уже распакованы в атласы.
     // Карта "имя иконки -> страница атласа и UV" снимается один раз за запуск игры: клиент
     // держит её в LinkedHashMap, где ключ — ResourceLocation, а значение — спрайт с UV.
@@ -156,6 +129,8 @@ namespace RustmeSnapshotEsp
             ulong klassBase = Number(config.klassBase);
             int klassShift = config.klassShift;
             uint tag = (uint)((entryKlass - klassBase) >> klassShift);
+            bool hitClassesAvailable=Number(config.hitMarkerKlass)!=0&&Number(config.hitMarkerKindKlass)!=0;
+            uint hitTag=(uint)((Number(config.hitMarkerKlass)-klassBase)>>klassShift);ulong newestHit=0;config.hitMarkerObject="0x0";
             const string prefix = "textures/gui/icons/";
             SortedDictionary<string, string> rows = new SortedDictionary<string, string>(StringComparer.Ordinal);
             using (Memory memory = new Memory(config.processId, config.oopShift)) {
@@ -166,24 +141,25 @@ namespace RustmeSnapshotEsp
                         byte[] data;
                         try { data = memory.Read(region.baseAddress + offset, size); } catch { continue; }
                         for (int i = 0; i + 40 <= data.Length; i += 8) {
+                            if(hitClassesAvailable&&BitConverter.ToUInt32(data,i+8)==hitTag){try{ulong candidate=region.baseAddress+offset+(ulong)i;ulong kind=memory.Oop(candidate+0xB4);ulong stamp=memory.U64(candidate+0xA0),end=memory.U64(candidate+0xA8);if(kind!=0&&klass(kind)==Number(config.hitMarkerKindKlass)&&end>=stamp&&end-stamp<=2000000000UL&&stamp>=newestHit){newestHit=stamp;config.hitMarkerObject="0x"+candidate.ToString("X");}}catch{}}
                             if (BitConverter.ToUInt32(data, i + 8) != tag) continue;
                             ulong node = region.baseAddress + offset + (ulong)i;
                             try {
                                 ulong key = memory.Oop(node + 0x10), holder = memory.Oop(node + 0x14);
-                                if (key == 0 || holder == 0 || klass(key) != locationKlass || klass(holder) != holderKlass) continue;
+                                if(key==0||holder==0)continue;
+                                if (klass(key) != locationKlass || klass(holder) != holderKlass) continue;
                                 ulong value = memory.Oop(holder + 0xC);
-                                if (value == 0 || klass(value) != spriteKlass) continue;
+                                if(value==0)continue;
+                                if (klass(value) != spriteKlass) continue;
                                 string path = Text(memory, memory.Oop(key + 0x10));
                                 if (path == null || !path.StartsWith(prefix, StringComparison.Ordinal) || !path.EndsWith(".png", StringComparison.Ordinal)) continue;
                                 string name = path.Substring(prefix.Length, path.Length - prefix.Length - 4);
                                 if (name.Length == 0 || name.Length > 64 || !name.All(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) continue;
-                                uint atlas = memory.U32(value + 0xC);
+                                uint atlas = memory.U32(value + 0x10);
                                 if (atlas == 0 || atlas > 100000) continue;
-                                float[] uv = { BitConverter.ToSingle(memory.Read(value + 0x18, 4), 0), BitConverter.ToSingle(memory.Read(value + 0x14, 4), 0), BitConverter.ToSingle(memory.Read(value + 0x1C, 4), 0), BitConverter.ToSingle(memory.Read(value + 0x10, 4), 0) };
+                                float[] uv = { BitConverter.ToSingle(memory.Read(value + 0xC, 4), 0), BitConverter.ToSingle(memory.Read(value + 0x14, 4), 0), BitConverter.ToSingle(memory.Read(value + 0x1C, 4), 0), BitConverter.ToSingle(memory.Read(value + 0x18, 4), 0) };
                                 if (uv.Any(v => !Projection.Finite(v) || v < 0 || v > 1)) continue;
-                                // Пара по оси: первый и последний float — U, средние два — V.
-                                // Такой же порядок был в прошлой сборке клиента; ячейка атласа квадратная,
-                                // поэтому по размаху верную разбивку не отличить, роли полей фиксированы.
+                                // UV текущей схемы: U на +0x14/+0x10, V на +0x18/+0x1C.
                                 float u0 = Math.Min(uv[0], uv[2]), u1 = Math.Max(uv[0], uv[2]);
                                 float v0 = Math.Min(uv[1], uv[3]), v1 = Math.Max(uv[1], uv[3]);
                                 // Ячейка атласа квадратная: сильно разные размахи означают, что поля
@@ -204,7 +180,6 @@ namespace RustmeSnapshotEsp
             File.WriteAllText(file, output.ToString(), new UTF8Encoding(false));
         }
     }
-
 
     internal static class Binding
     {
@@ -227,50 +202,51 @@ namespace RustmeSnapshotEsp
             if (size == 0 || size > 256) throw new InvalidDataException();
             return System.Text.Encoding.UTF8.GetString(m.Read(symbol + 6, size));
         }
+        // Таблица полей класса лежит в метаспейсе рядом с прочими его метаданными, но расстояние
+        // до неё зависит от числа полей и от порядка выделения, поэтому она ищется по содержимому
+        // в окне вокруг каждого указателя из заголовка класса, а не по фиксированному смещению.
+        private static readonly ulong[] fieldAnchors = { 0x140, 0x170, 0x168, 0x148, 0x150, 0x158, 0x160 };
+
         private static bool FieldsMatch(Memory m, ulong klass, ClassTemplate target)
         {
             if (target.fieldBytes == null) return true;
             byte[] expected = Convert.FromBase64String(target.fieldBytes);
-            ulong status = m.U64(klass + 0x140);
-            if (!target.fieldCount.HasValue || m.U32(status) != target.fieldCount.Value) return false;
-            if (target.statusBack.HasValue) {
-                try {
-                    long address = checked((long)status - target.statusBack.Value);
-                    if (address > 0 && m.Read((ulong)address, expected.Length).SequenceEqual(expected)) return true;
-                } catch { }
-            }
-            Native.MemoryInfo region = m.Regions().FirstOrDefault(r => status >= r.baseAddress && status < r.baseAddress + r.regionSize);
-            if (region.regionSize == 0 || region.regionSize > 256UL * 1024 * 1024) return false;
-            for (ulong offset = 0; offset < region.regionSize; offset += 2 * 1024 * 1024) {
-                int size = (int)Math.Min(2UL * 1024 * 1024 + (ulong)expected.Length - 1, region.regionSize - offset);
-                byte[] data;
-                try { data = m.Read(region.baseAddress + offset, size); } catch { continue; }
-                int at = 0;
-                while (at <= data.Length - expected.Length) {
-                    at = Array.IndexOf(data, expected[0], at);
-                    if (at < 0 || at > data.Length - expected.Length) break;
-                    bool match = true;
-                    for (int i = 1; i < expected.Length; i++) if (data[at+i] != expected[i]) { match = false; break; }
-                    if (match) return true;
-                    at++;
+            if (expected.Length == 0) return true;
+            const int window = 65536;
+            foreach (ulong slot in fieldAnchors) {
+                ulong anchor;
+                try { anchor = m.U64(klass + slot); } catch { continue; }
+                if (anchor <= 0x20000) continue;
+                if (target.statusBack.HasValue && target.statusBack.Value >= 0 && anchor >= (ulong)target.statusBack.Value) {
+                    try { if (m.Read(anchor - (ulong)target.statusBack.Value, expected.Length).SequenceEqual(expected)) return true; } catch { }
+                }
+                ulong start = anchor > window ? anchor - window : 0x10000;
+                byte[] hay;
+                try { hay = m.Read(start, window * 2 + expected.Length); } catch { continue; }
+                for (int i = 0; i + expected.Length <= hay.Length; i++) {
+                    if (hay[i] != expected[0]) continue;
+                    int j = 1;
+                    while (j < expected.Length && hay[i + j] == expected[j]) j++;
+                    if (j == expected.Length) return true;
                 }
             }
             return false;
         }
+
         internal static SessionConfig Ensure(string dir, JavaScriptSerializer json)
         {
-            List<Process> candidates = GameProcess.Find("RustMe Client");
+            List<Process> candidates = Process.GetProcessesByName("rustme").Where(p => p.MainWindowTitle == "RustMe Client").ToList();
             if (candidates.Count != 1) throw new InvalidOperationException("Откройте один клиент RustMe и дождитесь появления окна игры");
             using (Process process = candidates[0]) {
                 string start = process.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture);
                 string sessionFile = Path.Combine(dir, "live-session.json");
+                BindingTemplate template = json.Deserialize<BindingTemplate>(File.ReadAllText(Path.Combine(dir, "binding-template.json")));
                 if (File.Exists(sessionFile)) {
                     try {
                         SessionConfig cached = json.Deserialize<SessionConfig>(File.ReadAllText(sessionFile));
-                        if (cached.sourceDump == json.Deserialize<BindingTemplate>(File.ReadAllText(Path.Combine(dir, "binding-template.json"))).sourceDump && !string.IsNullOrEmpty(cached.spriteCacheOwnerKlass)&&!string.IsNullOrEmpty(cached.timerKlass)&&cached.processId == process.Id && cached.processStartUtcTicks == start && !string.IsNullOrEmpty(cached.spriteKlass)&& !string.IsNullOrEmpty(cached.itemStackKlass)&& !string.IsNullOrEmpty(cached.stringKlass) && !string.IsNullOrEmpty(cached.profileKlass) && !string.IsNullOrEmpty(cached.metabolismKlass) && !string.IsNullOrEmpty(cached.fireProfileKlass) && !string.IsNullOrEmpty(cached.guiContainerKlass)&&!string.IsNullOrEmpty(cached.chatKlass)) return cached;
+                        if (cached.sourceDump == template.sourceDump && cached.processId == process.Id && cached.processStartUtcTicks == start && !string.IsNullOrEmpty(cached.stringKlass) && !string.IsNullOrEmpty(cached.profileKlass) && !string.IsNullOrEmpty(cached.metabolismKlass) && !string.IsNullOrEmpty(cached.fireProfileKlass) && !string.IsNullOrEmpty(cached.guiContainerKlass)&&!string.IsNullOrEmpty(cached.chatKlass)&&!string.IsNullOrEmpty(cached.itemStackKlass)&&!string.IsNullOrEmpty(cached.nbtMapKlass)&&!string.IsNullOrEmpty(cached.hitMarkerKindKlass)&&cached.hitMarkerKindKlass!="0x0"&&!string.IsNullOrEmpty(cached.hitMarkerKlass)&&cached.hitMarkerKlass!="0x0") return cached;
                     } catch { }
                 }
-                BindingTemplate template = json.Deserialize<BindingTemplate>(File.ReadAllText(Path.Combine(dir, "binding-template.json")));
                 ProcessModule jvm = process.Modules.Cast<ProcessModule>().FirstOrDefault(module => module.ModuleName.Equals("jvm.dll", StringComparison.OrdinalIgnoreCase));
                 if (jvm == null) throw new InvalidOperationException("JVM ещё не загружена");
                 Dictionary<string, ClassTemplate> wanted = template.classes.ToDictionary(c => c.name);
@@ -309,6 +285,13 @@ namespace RustmeSnapshotEsp
                         }
                         if (found.Count == wanted.Count) break;
                     }
+                    // HitMarker classes are loaded lazily. GUI/ESP do not depend on them.
+                    foreach (ClassTemplate optional in wanted.Values.Where(c => c.key == "hitMarkerKlass" || c.key == "hitMarkerKindKlass")) {
+                        if (!found.ContainsKey(optional.key)) {
+                            found[optional.key] = 0;
+                            Log(dir, "HitSound пока недоступен: " + optional.name + " ещё не загружен");
+                        }
+                    }
                     if (found.Count != wanted.Count) {
                         Log(dir, "Не найдены: " + string.Join(", ", wanted.Values.Where(c => !found.ContainsKey(c.key)).Select(c => c.name)));
                         if (mismatched.Any(key => !found.ContainsKey(key))) throw new InvalidDataException("Схема игровых классов отличается от шаблона; нужен новый разбор сборки");
@@ -325,23 +308,29 @@ namespace RustmeSnapshotEsp
                         ulong shifted = classRaw << ks;
                         if (shifted > found["classKlass"]) continue;
                         ulong candidateBase = found["classKlass"] - shifted;
-                        bool valid = true;
-                        foreach (ulong offset in new ulong[] { 0x78, 0x70, 0x74 }) {
+                        // Слоты статических буферов камеры меняются при обновлении клиента,
+                        // поэтому роль слота не проверяется: при верных сдвигах несколько слотов
+                        // разрешаются в буферы NIO, а при неверных — ни один.
+                        int hits = 0;
+                        foreach (ulong offset in new ulong[] { 0x70, 0x74, 0x78, 0x7C, 0x80, 0x84, 0x88 }) {
                             try {
-                                ulong raw = memory.U32(cameraMirror + offset), obj = raw << os;
-                                ulong expected = found[offset == 0x74 ? "directIntBufferKlass" : "directFloatBufferKlass"];
-                                if (raw == 0 || candidateBase + ((ulong)memory.U32(obj + 8) << ks) != expected) valid = false;
-                            } catch { valid = false; }
+                                ulong raw = memory.U32(cameraMirror + offset);
+                                if (raw == 0) continue;
+                                ulong buffer = raw << os;
+                                ulong bufferKlass = candidateBase + ((ulong)memory.U32(buffer + 8) << ks);
+                                if (bufferKlass == found["directFloatBufferKlass"] || bufferKlass == found["directIntBufferKlass"]) hits++;
+                            } catch { }
                         }
+                        bool valid = hits >= 3;
                         if (valid) { matches++; oopShift = os; klassShift = ks; klassBase = candidateBase; }
                     }
                     if (matches != 1) throw new InvalidDataException("Не удалось однозначно определить сжатые ссылки; ненулевая база oop не поддерживается");
                     Func<string, string> address = key => "0x" + found[key].ToString("X");
-                    SessionConfig config = new SessionConfig { layoutVersion=20261121,processId = process.Id, processStartUtcTicks = start, sourceDump = template.sourceDump,
-                        timerKlass=address("timerKlass"),lootWidgetKlass=address("lootWidgetKlass"),lootSlotKlass=address("lootSlotKlass"),widgetBaseKlass=address("widgetBaseKlass"),containerModelKlass=address("containerModelKlass"),playerInventoryKlass=address("playerInventoryKlass"),spriteCacheOwnerKlass=address("spriteCacheOwnerKlass"),spriteCacheKlass=address("spriteCacheKlass"),
-                        itemStackKlass=address("itemStackKlass"),nbtCompoundKlass=address("nbtCompoundKlass"),nbtMapKlass=address("nbtMapKlass"),nbtStringKlass=address("nbtStringKlass"),nbtIntKlass=address("nbtIntKlass"),resourceLocationKlass=address("resourceLocationKlass"),spriteKlass=address("spriteKlass"),spriteHolderKlass=address("spriteHolderKlass"),linkedEntryKlass=address("linkedEntryKlass"),
-                        minecraftKlass = address("minecraftKlass"), cameraKlass = address("cameraKlass"), klassBase = "0x" + klassBase.ToString("X"), klassShift = klassShift, oopShift = oopShift,
-                        chatKlass=address("chatKlass"),generalSettingsKlass=address("generalSettingsKlass"),floatNodeKlass=address("floatNodeKlass"),boxedFloatKlass=address("boxedFloatKlass"),booleanNodeKlass=address("booleanNodeKlass"),boxedBooleanKlass=address("boxedBooleanKlass"),guiContainerKlass = address("guiContainerKlass"), appKlass = address("appKlass"), settingsKlass = address("settingsKlass"), mainSettingsKlass = address("mainSettingsKlass"), keyCategoryKlass = address("keyCategoryKlass"), keyNodeKlass = address("keyNodeKlass"), keyBindingKlass = address("keyBindingKlass"), fireHolderKlass = address("fireHolderKlass"), fireProfileKlass = address("fireProfileKlass"), networkInfoKlass = address("networkInfoKlass"), metabolismHolderKlass = address("metabolismHolderKlass"), metabolismStateKlass = address("metabolismStateKlass"), metabolismKlass = address("metabolismKlass"), stringKlass = address("stringKlass"), profileKlass = address("profileKlass"), arrayListKlass = address("arrayListKlass"), boundsKlass = address("boundsKlass"), renderManagerKlass = address("renderManagerKlass"), directFloatBufferKlass = address("directFloatBufferKlass"), directIntBufferKlass = address("directIntBufferKlass"), entityBaseKlass = address("entityBaseKlass"), arrayListSize = template.arrayListSize, arrayListData = template.arrayListData };
+                    SessionConfig config = new SessionConfig { processId = process.Id, processStartUtcTicks = start, sourceDump = template.sourceDump,
+                        lootWidgetKlass = address("lootWidgetKlass"), lootSlotKlass = address("lootSlotKlass"), widgetBaseKlass = address("widgetBaseKlass"), containerModelKlass = address("containerModelKlass"), playerInventoryKlass = address("playerInventoryKlass"), hitMarkerKlass=address("hitMarkerKlass"),hitMarkerKindKlass=address("hitMarkerKindKlass"),timerKlass = address("timerKlass"), minecraftKlass = address("minecraftKlass"), cameraKlass = address("cameraKlass"), klassBase = "0x" + klassBase.ToString("X"), klassShift = klassShift, oopShift = oopShift,
+                        chatKlass=address("chatKlass"),generalSettingsKlass=address("generalSettingsKlass"),floatNodeKlass=address("floatNodeKlass"),boxedFloatKlass=address("boxedFloatKlass"),booleanNodeKlass=address("booleanNodeKlass"),boxedBooleanKlass=address("boxedBooleanKlass"),guiContainerKlass = address("guiContainerKlass"), appKlass = address("appKlass"), settingsKlass = address("settingsKlass"), mainSettingsKlass = address("mainSettingsKlass"), keyCategoryKlass = address("keyCategoryKlass"), keyNodeKlass = address("keyNodeKlass"), keyBindingKlass = address("keyBindingKlass"), fireHolderKlass = address("fireHolderKlass"), fireProfileKlass = address("fireProfileKlass"), networkInfoKlass = address("networkInfoKlass"), metabolismHolderKlass = address("metabolismHolderKlass"), metabolismStateKlass = address("metabolismStateKlass"), metabolismKlass = address("metabolismKlass"), stringKlass = address("stringKlass"), profileKlass = address("profileKlass"), arrayListKlass = address("arrayListKlass"), boundsKlass = address("boundsKlass"), renderManagerKlass = address("renderManagerKlass"), directFloatBufferKlass = address("directFloatBufferKlass"), directIntBufferKlass = address("directIntBufferKlass"), entityBaseKlass = address("entityBaseKlass"), arrayListSize = template.arrayListSize, arrayListData = template.arrayListData,
+                        itemStackKlass = address("itemStackKlass"), nbtCompoundKlass = address("nbtCompoundKlass"), nbtMapKlass = address("nbtMapKlass"), nbtStringKlass = address("nbtStringKlass"), nbtIntKlass = address("nbtIntKlass"),
+                        resourceLocationKlass = address("resourceLocationKlass"), spriteKlass = address("spriteKlass"), spriteHolderKlass = address("spriteHolderKlass"), linkedEntryKlass = address("linkedEntryKlass") };
                     File.WriteAllText(sessionFile, json.Serialize(config));
                     Log(dir, "Привязка готова; прочитано байт " + scanned + "; секунд " + timer.Elapsed.TotalSeconds.ToString("F2", CultureInfo.InvariantCulture));
                     return config;
@@ -510,44 +499,52 @@ namespace RustmeSnapshotEsp
             ulong mc=memory.Oop(Mirror(minecraftKlass)+0x70);Type(mc,minecraftKlass);
             Func<ulong,string> typeName=a=>{if(a==0)return "null";ulong k=Klass(a),found;return Binding.Name(memory,memory.U64(k+0x168),out found);};
             List<object> screens=new List<object>();foreach(ulong offset in new ulong[]{0x78,0xAC,0xBC,0xC8,0xDC,0xF8,0x108}){try{ulong a=memory.Oop(mc+offset),k=a==0?0:Klass(a);List<string> supers=new List<string>();for(int d=0;k!=0&&d<16;d++){ulong found;supers.Add(Binding.Name(memory,memory.U64(k+0x168),out found));k=memory.U64(k+0x50);}screens.Add(new{offset="0x"+offset.ToString("X"),address="0x"+a.ToString("X"),type=typeName(a),hierarchy=supers});}catch(Exception e){screens.Add(new{offset="0x"+offset.ToString("X"),error=e.Message});}}
-            List<object> keys=new List<object>();try{ulong app=memory.Oop(mc+0x12C),settings=memory.Oop(app+104),data=memory.Oop(settings+24),category=memory.Oop(data+40);for(int i=0;i<7;i++){ulong node=memory.Oop(category+(ulong)(12+i*4)),value=memory.Oop(node+(memory.Read(node+13,1)[0]!=0?24UL:28UL));keys.Add(new{index=i,type=typeName(value),key=(int)memory.U32(value+16),pressed=memory.Read(value+24,1)[0]});}}catch(Exception e){keys.Add(new{error=e.Message});}
-            object gun=null;try{ulong profile=memory.Oop(Mirror(Address(config.fireHolderKlass))+124);if(profile!=0){Type(profile,Address(config.fireProfileKlass));gun=new{type=typeName(profile),speed=BitConverter.ToSingle(memory.Read(profile+88,4),0),gravity=BitConverter.ToSingle(memory.Read(profile+92,4),0),friction=BitConverter.ToSingle(memory.Read(profile+96,4),0),revision=memory.U64(profile+16).ToString()};}}catch(Exception e){gun=new{error=e.Message};}
-            object ping=null;try{ulong local=memory.Oop(mc+0xE8),info=memory.Oop(local+0x2F0);Type(info,Address(config.networkInfoKlass));ping=new{responseTime=(int)memory.U32(info+12),health1=(int)memory.U32(info+40),health2=(int)memory.U32(info+44)};}catch(Exception e){ping=new{error=e.Message};}
+            List<object> keys=new List<object>();try{ulong app=memory.Oop(mc+0x11C),settings=memory.Oop(app+120),data=memory.Oop(settings+24),category=memory.Oop(data+40);for(int i=0;i<7;i++){ulong node=memory.Oop(category+(ulong)(12+i*4)),value=memory.Oop(node+(memory.Read(node+13,1)[0]!=0?24UL:28UL));keys.Add(new{index=i,type=typeName(value),key=(int)memory.U32(value+12),pressed=memory.Read(value+24,1)[0]});}}catch(Exception e){keys.Add(new{error=e.Message});}
+            object gun=null;try{ulong profile=memory.Oop(Mirror(Address(config.fireHolderKlass))+112);if(profile!=0){Type(profile,Address(config.fireProfileKlass));gun=new{type=typeName(profile),speed=BitConverter.ToSingle(memory.Read(profile+88,4),0),gravity=BitConverter.ToSingle(memory.Read(profile+92,4),0),friction=BitConverter.ToSingle(memory.Read(profile+96,4),0),revision=memory.U64(profile+16).ToString()};}}catch(Exception e){gun=new{error=e.Message};}
+            object ping=null;try{ulong local=memory.Oop(mc+0xD0),info=memory.Oop(local+0x2F4);Type(info,Address(config.networkInfoKlass));ping=new{responseTime=(int)memory.U32(info+12),health1=(int)memory.U32(info+40),health2=(int)memory.U32(info+44)};}catch(Exception e){ping=new{error=e.Message};}
             return new{processId=config.processId,screens,keys,gun,ping};
         }
         internal Frame Sample(bool all, bool alternative)
         {
             Frame frame = new Frame { timeUtc = DateTime.UtcNow.ToString("o"), allEntities = all, alternativeOrigin = alternative };
             ulong mc = memory.Oop(Mirror(minecraftKlass) + 0x70); Type(mc, minecraftKlass);
-            ulong world = memory.Oop(mc + 0xE0), local = memory.Oop(mc + 0xE8), renderer = memory.Oop(mc + 0x70);
+            ulong world = memory.Oop(mc + 0x98), local = memory.Oop(mc + 0xD0), renderer = memory.Oop(mc + 0x148);
             if (world == 0 || local == 0) throw new InvalidDataException("Ожидание загруженного мира");
-            if (!Entity(local) || memory.Oop(local + 0x138) != world) throw new InvalidDataException("Мир и локальная сущность не согласованы");
+            if (!Entity(local) || memory.Oop(local + 0x128) != world) throw new InvalidDataException("Мир и локальная сущность не согласованы");
             Type(renderer, renderManagerKlass);
             byte[] render = memory.Read(renderer + 0x10, 48);
-            frame.origin = alternative ? new double[] { BitConverter.ToDouble(render, 40), BitConverter.ToDouble(render, 24), BitConverter.ToDouble(render, 16) } : new double[] { BitConverter.ToDouble(render, 32), BitConverter.ToDouble(render, 0), BitConverter.ToDouble(render, 8) };
+            frame.origin = alternative ? new double[] { BitConverter.ToDouble(render, 40), BitConverter.ToDouble(render, 24), BitConverter.ToDouble(render, 32) } : new double[] { BitConverter.ToDouble(render, 8), BitConverter.ToDouble(render, 16), BitConverter.ToDouble(render, 0) };
             if (frame.origin.Any(v => !Projection.Finite(v))) throw new InvalidDataException("Некорректное начало координат");
             ulong camMirror = Mirror(cameraKlass);
-            frame.modelView = Matrix(camMirror, 0x70); frame.projection = Matrix(camMirror, 0x78);
-            if (Math.Abs(frame.projection[11] + 1) > 0.001 || Math.Abs(frame.projection[15]) > 0.001 || Math.Abs(frame.modelView[15] - 1) > 0.001) throw new InvalidDataException("Неподдерживаемая структура матриц");
-            ulong viewBuffer = memory.Oop(camMirror + 0x80); Type(viewBuffer, Address(config.directIntBufferKlass));
+            ulong viewBuffer = 0;
+            foreach (ulong slot in new ulong[] {0x70,0x74,0x78,0x7C,0x80,0x84,0x88}) {
+                try {
+                    ulong buffer = memory.Oop(camMirror + slot);
+                    if (Klass(buffer) == Address(config.directIntBufferKlass)) { viewBuffer = buffer; continue; }
+                    double[] values = Matrix(camMirror, slot);
+                    if (Math.Abs(values[11] + 1) < .001 && Math.Abs(values[15]) < .001) frame.projection = values;
+                    else if (frame.modelView == null && Math.Abs(values[15] - 1) < .001) frame.modelView = values;
+                } catch { }
+            }
+            if (frame.projection == null || frame.modelView == null || viewBuffer == 0) throw new InvalidDataException("Не найдены матрицы камеры или viewport");
             byte[] vp = memory.Read(memory.U64(viewBuffer + 0x10), 16);
             frame.viewport = Enumerable.Range(0, 4).Select(i => BitConverter.ToInt32(vp, i * 4)).ToArray();
             if (frame.viewport[0] != 0 || frame.viewport[1] != 0 || frame.viewport[2] < 100 || frame.viewport[3] < 100 || frame.viewport[2] > 32768 || frame.viewport[3] > 32768) throw new InvalidDataException("Неподдерживаемый viewport");
-            List<ulong> players = List(memory.Oop(world + 0x70));
+            List<ulong> players = List(memory.Oop(world + 0x90));
             HashSet<ulong> playerSet = new HashSet<ulong>(players);
-            List<ulong> selected = all ? List(memory.Oop(world + 0x68)) : players;
+            List<ulong> selected = all ? List(memory.Oop(world + 0x8C)) : players;
             frame.total = selected.Count;
             double[] matrix = Projection.Multiply(frame.projection, frame.modelView);
             foreach (ulong obj in selected.Distinct()) {
                 if (obj == local || obj == 0) continue;
                 try {
-                    if (!Entity(obj) || memory.Oop(obj + 0x138) != world) throw new InvalidDataException("Не сущность выбранного мира");
-                    ulong box = memory.Oop(obj + 0x11C); Type(box, boundsKlass);
+                    if (!Entity(obj) || memory.Oop(obj + 0x128) != world) throw new InvalidDataException("Не сущность выбранного мира");
+                    ulong box = memory.Oop(obj + 0x12C); Type(box, boundsKlass);
                     byte[] b = memory.Read(box + 0x10, 48);
-                    double[] min = { BitConverter.ToDouble(b, 8), BitConverter.ToDouble(b, 16), BitConverter.ToDouble(b, 40) };
-                    double[] max = { BitConverter.ToDouble(b, 24), BitConverter.ToDouble(b, 0), BitConverter.ToDouble(b, 32) };
+                    double[] min = { BitConverter.ToDouble(b, 16), BitConverter.ToDouble(b, 40), BitConverter.ToDouble(b, 24) };
+                    double[] max = { BitConverter.ToDouble(b, 8), BitConverter.ToDouble(b, 32), BitConverter.ToDouble(b, 0) };
                     for (int i = 0; i < 3; i++) if (!Projection.Finite(min[i]) || !Projection.Finite(max[i]) || min[i] > max[i] || max[i] - min[i] > 10000) throw new InvalidDataException("Некорректная рамка");
-                    if (memory.Oop(obj + 0x11C) != box) throw new InvalidDataException("Рамка изменилась во время чтения");
+                    if (memory.Oop(obj + 0x12C) != box) throw new InvalidDataException("Рамка изменилась во время чтения");
                     double distanceSquared = 0;
                     for (int i = 0; i < 3; i++) distanceSquared += Math.Pow((min[i] + max[i]) / 2 - frame.origin[i], 2);
                     double[] screen = Projection.Bounds(min, max, frame.origin, matrix, frame.viewport);
@@ -556,7 +553,7 @@ namespace RustmeSnapshotEsp
                     if (screen != null) frame.projected++;
                 } catch (Exception e) { frame.failed++; if (frame.errors.Count < 10) frame.errors.Add("0x" + obj.ToString("X") + ": " + e.Message); }
             }
-            if (memory.Oop(mc + 0xE0) != world || memory.Oop(mc + 0xE8) != local) throw new InvalidDataException("Кадр изменился во время чтения");
+            if (memory.Oop(mc + 0x98) != world || memory.Oop(mc + 0xD0) != local) throw new InvalidDataException("Кадр изменился во время чтения");
             frame.status = "Кадр прочитан; совмещение рамок с изображением требует визуальной проверки";
             return frame;
         }
@@ -666,7 +663,7 @@ namespace RustmeSnapshotEsp
                     Console.WriteLine("PASS"); return 0;
                 }
                 SessionConfig config = Binding.Ensure(dir, json);
-                if (args.Contains("--bind")) { Console.WriteLine(json.Serialize(config)); return 0; }
+                if (args.Contains("--bind")) { try { Icons.Write(dir, config); } catch { } Console.WriteLine(json.Serialize(config)); return 0; }
                 using (Reader reader = new Reader(config)) {
                     if (args.Contains("--controls")) {File.WriteAllText(Path.Combine(dir,"controls-snapshot.json"),json.Serialize(reader.ControlsSnapshot()));return 0;}
                     if (args.Contains("--probe")) { Console.WriteLine(json.Serialize(reader.Sample(false, false))); return 0; }

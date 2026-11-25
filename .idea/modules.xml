@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/weaver.iml" filepath="$PROJECT_DIR$/.idea/weaver.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/weaver-rustme.iml" filepath="$PROJECT_DIR$/.idea/weaver-rustme.iml" />
     </modules>
   </component>
 </project>

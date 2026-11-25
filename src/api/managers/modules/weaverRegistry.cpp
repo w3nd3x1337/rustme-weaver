@@ -14,9 +14,9 @@ Panel panels[] = {
  {"World",{1023,205},""},
  {"Misc",{0,422},""}
 };
-bool available(const std::string& name){for(auto* m:lunaris::modules::all())if(name==m->name())return true;return false;}
-bool active(const std::string& name){for(auto* m:lunaris::modules::all())if(name==m->name())return m->enabled();return false;}
-void toggle(const std::string& name){for(auto* m:lunaris::modules::all())if(name==m->name())m->setEnabled(!m->enabled());save_config();}
-std::vector<std::string> active_modules(){std::vector<std::string> out;for(auto* m:lunaris::modules::all())if(m->enabled())out.emplace_back(m->name());return out;}
-void set_theme(int index){lunaris::theme::set(index);theme_index=lunaris::theme::current();blue=lunaris::theme::p().accent.u32();}
+bool available(const std::string& name){for(auto* m:weaver::modules::all())if(name==m->name())return true;return false;}
+bool active(const std::string& name){for(auto* m:weaver::modules::all())if(name==m->name())return m->enabled();return false;}
+void toggle(const std::string& name){for(auto* m:weaver::modules::all())if(name==m->name())m->setEnabled(!m->enabled());save_config();}
+std::vector<std::string> active_modules(){std::vector<std::string> out;for(auto* m:weaver::modules::all())if(m->enabled())out.emplace_back(m->name());return out;}
+void set_theme(int index){weaver::theme::set(index);theme_index=weaver::theme::current();blue=weaver::theme::p().accent.u32();}
 }

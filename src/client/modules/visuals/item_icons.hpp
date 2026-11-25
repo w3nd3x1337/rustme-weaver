@@ -9,7 +9,8 @@ struct Icon { GLuint atlas{}; float u0{}, v0{}, u1{}, v1{}; };
 
 // Иконка по рустовому имени предмета (element_name из NBT) или nullptr, если её нет.
 const Icon* find(const std::string& name);
-using Resolver=bool(*)(const std::string&,Icon&);
-void set_resolver(Resolver);
+// Client's Russian item localization, then readable identifier if unknown.
+std::string display_name(const std::string& identifier);
+unsigned registered();
 void release();
 }
