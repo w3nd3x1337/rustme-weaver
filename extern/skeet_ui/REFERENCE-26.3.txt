@@ -1,0 +1,8 @@
+Visual reference: C:/Main src/26.3/src/main/java/acid/tech/ui/menu/skeet/SkeetMenu.java
+Reference geometry: 780x613 form, 82 sidebar, 75x75 tabs on 79px steps,
+311 group width, 25 gap, first row 29, content x27, controls 230,
+checkbox/slider/combo/button row steps 21/36/49/32, Verdana 12.
+Port: src/client/ui/Menu/reference_26_3.hpp and skeet_native.cpp.
+Source UI drawing and colors translated to native C++ controls while retaining module binding/storage.
+Icons: source fonts/skeet/icons.png + icons.json; MSDF median-distance sampling converted to an RGBA atlas in 26_3_icons.inc.
+Intentional retained user preferences: inline [key] beside Enabled and wheel scrolling of overflowing whole cards without inner scrollbars.

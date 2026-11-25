@@ -1,0 +1,7 @@
+{
+  "icons": "atlas +0x10, U +0xC/+0x1C, V +0x14/+0x18",
+  "hitSound": "poll validated HitMarker class timestamp +0xA0; kind +0xB4; ignore primed timestamp and duplicate values",
+  "liveConfirmedHitObservedDuringTrace": false,
+  "buildAndRegressionTests": "pass",
+  "damageNumbers": "not implemented; no validated damage magnitude"
+}

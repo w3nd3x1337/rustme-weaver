@@ -1,0 +1,4 @@
+2026-11-25T21:57:39.2909123+03:00
+System.InvalidOperationException: Игра закрылась во время запуска.
+   в WeaverLauncher.Launch(String project, Boolean checkOnly)
+   в WeaverLauncher.Main(String[] args)

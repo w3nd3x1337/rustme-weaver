@@ -1,0 +1,73 @@
+классы из кэша: 19247
+mc 0x5CA048198 world 0x0 local 0x0 target 0x0
+
+########## 0x5DF0CC960 объект 0x5DF0CC960 ##########
+
+=== rustme/90233944933292  klass 0x7C0685C28  поток klass+0x140 - 16  полей 1
+    0x2C    Lrustme/2588553685559;              char                    0x5DF0CCAA8 [rustme/2588553685559]
+
+=== rustme/95722921520309  klass 0x7C066F770  поток klass+0x140 - 56  полей 7
+    0xC     Lrustme/6762543877;                 abstract                0x5DE6F7768 [rustme/7417605431]
+    0x10    J                                   catch                   4951729085884282756
+    0x18    Ljava/util/List;                    assert                  0x5DF0CC990 [java/util/ArrayList]
+    0x1C    Lrustme/6762543877;                 boolean                 0x5DE6F7768 [rustme/7417605431]
+    0x20    Lkotlinx/coroutines/CoroutineScope;  break                   0x5DF0CCA08 [kotlinx/coroutines/internal/ContextScope]
+    0x24    [Lrustme/649091104087281;           byte                    0x5DF0CCA48 длина 0
+    0x28    Ljava/util/List;                    case                    0x5DF0CCA58 [java/util/ArrayList]
+
+=== java/lang/Object  klass 0x7C0041A28  поток не найден
+  схема полей не разобрана
+
+########## 0x5DF0CC960+0x2c объект 0x5DF0CCAA8 ##########
+
+=== rustme/2588553685559  klass 0x7C0ED1118  поток klass+0x140 - 184  полей 31
+    0xA0    J                                   transient               21792326483700
+    0xA8    J                                   f                       21792706483700
+    0xB0    I                                   try                     6
+    0xB4    Lru/rustme/network/damage/HitMarkerKind;  strictfp                0x5E96FCFB0 [ru/rustme/network/damage/HitMarkerKind]
+    0xB8    [Lrustme/299443965926;              h                       0x5DF0CCD60 длина 8 { [0] 0x5DF0CCE38 rustme/299443965926, [1] 0x5DF0CCE20 rustme/299443965926, [2] 0x5DF0CCE08 rustme/299443965926, [3] 0x5DF0CCDF0 rustme/299443965926, [4] 0x5DF0CCDD8 rustme/299443965926, [5] 0x5DF0CCDC0 rustme/299443965926, [6] 0x5DF0CCDA8 rustme/299443965926, [7] 0x5DF0CCD90 rustme/299443965926 }
+
+=== rustme/23182894347  klass 0x7C0CC95F8  поток klass+0x140 - 232  полей 41
+    0xC     F                                   interface               2.335996
+    0x10    J                                   else                    4915700288856930180
+    0x18    J                                   protected               447887
+    0x20    J                                   return                  4915700288856930180
+    0x28    Z                                   assert                  true
+    0x29    Z                                   break                   false
+    0x2A    Z                                   case                    false
+    0x2B    Z                                   class                   false
+    0x2C    Z                                   const                   false
+    0x2D    Z                                   implements              false
+    0x2E    Z                                   new                     true
+    0x2F    Z                                   null                    true
+    0x30    Lkotlin/properties/ReadWriteProperty;  abstract                0x5DF0CCB68 [rustme/3218060639]
+    0x34    Lkotlin/properties/ReadWriteProperty;  boolean                 0x5DF0CCB98 [rustme/3218060639]
+    0x38    Lrustme/51368337952037;             byte                    0x5DE6F78E0 [rustme/26741866972]
+    0x3C    Lrustme/5595647502342;              catch                   0x5DF0CCBC8 [rustme/5595647502342]
+    0x40    Lrustme/6762543877;                 char                    0x5DE6F7768 [rustme/7417605431]
+    0x44    Lkotlin/properties/ReadWriteProperty;  continue                0x5DF0CCC40 [rustme/3218060639]
+    0x48    Lrustme/60475312766;                default                 0x5DE6F7758 [rustme/4041328251]
+    0x4C    Lkotlin/jvm/functions/Function0;    do                      0x5DF0CCC58 [rustme/2588553685559$$Lambdae2e95c03e7ce460def3efe25739da226+0x00000007c0ed24e8]
+    0x50    Lkotlin/properties/ReadWriteProperty;  double                  0x5DF0CCC68 [rustme/3218060639]
+    0x54    [Lrustme/649091104087281;           enum                    0x5DF0CCC80 длина 2 { [0] 0x5DF0CCBC8 rustme/5595647502342, [1] 0x5DF0CCC98 rustme/9741633438395 }
+    0x58    Lrustme/60475312766;                extends                 0x5DE6F7758 [rustme/4041328251]
+    0x5C    Lrustme/6762543877;                 false                   0x5DE6F7768 [rustme/7417605431]
+    0x60    Lrustme/60475312766;                final                   0x5DE6F7758 [rustme/4041328251]
+    0x64    Lrustme/60475312766;                finally                 0x5DE6F7758 [rustme/4041328251]
+    0x68    Lrustme/60475312766;                float                   0x5DE6F7758 [rustme/4041328251]
+    0x6C    Lrustme/6762543877;                 for                     0x5DE6F7768 [rustme/7417605431]
+    0x70    Lkotlin/properties/ReadWriteProperty;  goto                    0x5DF0CCD00 [rustme/3218060639]
+    0x74    Ljava/util/List;                    if                      0x5DF0CCD18 [java/util/ArrayList]
+    0x78    Lrustme/6762543877;                 import                  0x5DE6F7768 [rustme/7417605431]
+    0x7C    Lrustme/60475312766;                instanceof              0x5DE6F7758 [rustme/4041328251]
+    0x80    Lrustme/6762543877;                 int                     0x5DE6F7768 [rustme/7417605431]
+    0x84    Lrustme/60475312766;                long                    0x5DE6F7758 [rustme/4041328251]
+    0x88    Lkotlin/properties/ReadWriteProperty;  native                  0x5DF0CCD30 [rustme/3218060639]
+    0x8C    Lrustme/60475312766;                package                 0x5DE6F7758 [rustme/4041328251]
+    0x90    Lrustme/60475312766;                private                 0x5DE6F7758 [rustme/4041328251]
+    0x94    Lrustme/6762543877;                 public                  0x5DE6F7768 [rustme/7417605431]
+    0x98    Lkotlin/properties/ReadWriteProperty;  short                   0x5DF0CCD48 [rustme/3218060639]
+    0x9C    Lrustme/9741633438395;              static                  0x5DF0CCC98 [rustme/9741633438395]
+
+=== java/lang/Object  klass 0x7C0041A28  поток не найден
+  схема полей не разобрана

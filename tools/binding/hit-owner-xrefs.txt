@@ -1,0 +1,8 @@
+классы из кэша: 19247
+mc 0x5CA048198 world 0x0 local 0x0 target 0x0
+
+########## 0x5DF0CC960 объект 0x5DF0CC960 ##########
+  ссылки на 0x5DF0CC960:
+    0x5DF0CC95C
+    0x5DF0CCA04
+    0x5DF0CCC4C

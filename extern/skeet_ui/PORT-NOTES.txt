@@ -1,0 +1,11 @@
+Source: user-supplied Skeet-hook-source-main.rar.
+The native UI source files, RenderQueue wire format and menu atlas are copied from that archive.
+The source graphics and input/layout code is used directly; no original game/CS:GO runtime is linked.
+MSVC compatibility change: Checkbox atomic exchange uses _InterlockedExchange8.
+Integration: src/client/ui/Menu/skeet_native.cpp supplies ImGui/OpenGL command rendering,
+font metrics, the native window/input bridge and bindings to Weaver module storage.
+Native frame dimensions, atlas, 4x4 background pixels, font recipes and default accent come from the source.
+The native left/right category contents are populated with Weaver modules and their settings.
+Module-specific sound previews, notification previews, friend input/removal and status labels are bound to native Button, Textbox and Label widgets; no secondary ImGui settings panel is used.
+Build: SkeetUi.vcxproj (C++20 static library), referenced by weaver, GuiPreview and RenderTest.
+Verification: GuiPreview --verify exercises native controls, binding capture, tabs and dragging.

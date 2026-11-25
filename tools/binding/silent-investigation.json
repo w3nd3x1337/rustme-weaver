@@ -1,0 +1,96 @@
+{
+  "status": "method_dumper_extended_custom_method_layout_unresolved",
+  "dll_built": false,
+  "aimbot_changed": false,
+  "request_window_moscow": [
+    "2026-11-20T00:00:00+03:00",
+    "2026-11-20T03:22:59+03:00"
+  ],
+  "dumps": [
+    {
+      "path": "C:\\Users\\User\\AppData\\Local\\CrashDumps\\rustme.exe.21136.dmp",
+      "file_size": 10415412,
+      "memory_ranges": 386,
+      "captured_memory_bytes": 10352687,
+      "captured_metaspace_bytes_in_observed_klass_address_region": 0,
+      "shot_class_names_present": false
+    },
+    {
+      "path": "C:\\Users\\User\\AppData\\Local\\CrashDumps\\rustme.exe.4868.dmp",
+      "file_size": 10355164,
+      "memory_ranges": 384,
+      "captured_memory_bytes": 10292369,
+      "captured_metaspace_bytes_in_observed_klass_address_region": 0,
+      "shot_class_names_present": false
+    }
+  ],
+  "current_implementation": "Silent UI is disabled; normal AimBot uses SendInput.",
+  "confirmed_fields": {
+    "FireProfilePacketData": {
+      "bulletSpeed": "0x58",
+      "bulletGravity": "0x5C",
+      "bulletFriction": "0x60"
+    },
+    "BulletTracePacketData": {
+      "originX": "0x10",
+      "originY": "0x18",
+      "originZ": "0x20",
+      "velocityX": "0x30",
+      "velocityY": "0x34",
+      "velocityZ": "0x38"
+    }
+  },
+  "unconfirmed": [
+    "Outgoing shot construction and serialization call site",
+    "Whether client shot direction is accepted or reconstructed by server"
+  ],
+  "tool_change": "FieldDump class-name inspection no longer requires obsolete obfuscated Minecraft/Entity root names.",
+  "shot_class_found": true,
+  "shot_layout": {
+    "yaw": "0x0C",
+    "pitch": "0x40",
+    "revision": "0x10",
+    "streamId": "0x18",
+    "sequence": "0x20",
+    "cadenceSlot": "0x28",
+    "clientElapsedNanos": "0x30",
+    "renderTick": "0x38",
+    "moveSequence": "0x44",
+    "moveFraction": "0x48"
+  },
+  "capture_directory": "D:\\weaver Rustme\\tools\\binding\\captures\\20261120-032818",
+  "source_changes": [
+    "src/client/modules/combat/silent.hpp",
+    "tests/silent_test.cpp",
+    "CMakeLists.txt"
+  ],
+  "verification": "Standalone SilentTest.exe compiled with MSVC C++17 /W4 /WX and passed; no DLL built or injected.",
+  "runtime_connected": false,
+  "ui_enabled": false,
+  "runtime_probe": {
+    "standard_java_attach": "failed",
+    "exception": "com.sun.tools.attach.AttachNotSupportedException: The VM does not support the attach mechanism",
+    "startup_javaagent": "not_confirmed; custom rustme.exe returned without invoking the diagnostic premain or printing -version",
+    "live_dll_modified": false,
+    "new_dll_built": false
+  },
+  "method_dumper": {
+    "source": "tools/binding/MethodDump.cs",
+    "self_test": "passed",
+    "capture_directory": "D:\\weaver Rustme\\tools\\binding\\method-captures\\20261120-033915\\verified-symbols",
+    "capture_exit_code": 3,
+    "captured_class_symbols": {
+      "FireShotPacketData": 151,
+      "FireShotPacketData$$serializer": 118
+    },
+    "confirmed_symbol_names": [
+      "serialize",
+      "write$Self",
+      "write$Self$common"
+    ],
+    "observed_utf8_tag": 3,
+    "validated_methods": 0,
+    "raw_method_bytecode_obtained": false,
+    "diagnostic": "Pool references found (32 and 10). Headers do not satisfy the standard JDK21 ConstMethod layout; custom layout remains unresolved."
+  }
+}
