@@ -24,6 +24,23 @@ def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 
 
+def read_base_session():
+    for path in (PROJECT / 'bin/FreeCum/Release/session.json',
+                 PROJECT / 'src/client/game/generated/session.json'):
+        if path.exists():
+            return read_json(path)
+    profiles = sorted((HERE / 'profiles').glob('native-*.json'), key=lambda path: path.stat().st_mtime, reverse=True)
+    for path in profiles:
+        try:
+            profile = read_json(path)
+            session = profile.get('session') if isinstance(profile, dict) else None
+            if isinstance(session, dict) and session.get('minecraftKlass') and session.get('entityBaseKlass'):
+                return session
+        except (ValueError, OSError):
+            continue
+    raise ValueError('Нет базового session.json для автоматического поиска ролей. Загрузи игровой мир и повтори запуск.')
+
+
 def class_signatures(classes):
     result = []
     for cl in sorted(classes, key=lambda row: row['name']):
@@ -129,8 +146,18 @@ def validate_session(session, snapshot):
             raise ValueError('Недопустимое поле в привязке: ' + row)
 
 
+def find_read_probe():
+    candidates = [PROJECT / 'bin/FreeCum/Release/ReadProbe.exe',
+                  PROJECT / 'build/font-validation-bin/Release/ReadProbe.exe']
+    candidates.extend(sorted((PROJECT / 'bin').glob('*/Release/ReadProbe.exe')))
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[0]
+
+
 def check_native(native, cache, run):
-    probe = PROJECT / 'build/font-validation-bin/Release/ReadProbe.exe'
+    probe = find_read_probe()
     if not probe.exists():
         raise ValueError('Отсутствует ReadProbe.exe из сборки клиента')
     check = run / 'native-check'
@@ -162,7 +189,7 @@ def bind(snapshot_path, run):
         print('Профиль неизвестен. Автоматически определяю роли по структурам и живым ссылкам...', flush=True)
         cache = read_json(BINDING / 'fielddump-classes.json')
         baseline = read_json(PROJECT / 'src/client/game/generated/classes.json')
-        base_session = read_json(PROJECT / 'bin/FreeCum/Release/session.json')
+        base_session = read_base_session()
         report = discover(data, cache, baseline, base_session)
         report_path = run / 'discovered-profile.json'
         report_path.write_bytes(json_bytes(report))

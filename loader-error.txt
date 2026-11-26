@@ -1,4 +1,13 @@
-2026-11-25T21:57:39.2909123+03:00
-System.InvalidOperationException: Игра закрылась во время запуска.
+2026-11-26T00:17:06.8777178+03:00
+System.InvalidOperationException: AutoDumper.exe завершился с кодом 1.
+Weaver AutoDumper — оставь RustMe открытым в игровом мире.
+RustMe PID: 14476
+Проверяю сохранённые оффсеты; PID не определяет совместимость схемы.
+Сохранённая схема не подходит: Нет сохранённой схемы
+Использую уже снятый дамп этой сессии и того же списка классов: C:\Users\1232\Desktop\weaver-rustme\tools\autodumper\runs\20261125-211303-631874\dump\offsets.json
+Профиль неизвестен. Автоматически определяю роли по структурам и живым ссылкам...
+Ошибка: Игровой мир не загружен: список игроков не подтверждён. Зайди в мир RustMe и повтори запуск.
+Отчёт: C:\Users\1232\Desktop\weaver-rustme\tools\autodumper\runs\20261125-211704-421078
+   в WeaverLauncher.Run(String program, String workingDirectory, Int32 timeout, String[] args)
    в WeaverLauncher.Launch(String project, Boolean checkOnly)
    в WeaverLauncher.Main(String[] args)

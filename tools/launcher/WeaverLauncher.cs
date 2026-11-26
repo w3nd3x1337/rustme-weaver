@@ -75,12 +75,37 @@ internal static class WeaverLauncher
         lock (LogLock) { Console.WriteLine(message); if (log != null) log.WriteLine(message); }
     }
 
+    private static readonly string[] RuntimeCandidates = {
+        @"bin\FreeCum\Release",
+        @"bin\HudAim\Release",
+        @"bin\Prediction\Release",
+        @"bin\PressModules20261121\Release",
+        @"bin\Release",
+    };
+
+    private static string FindRuntime(string project)
+    {
+        string configured = Environment.GetEnvironmentVariable("WEAVER_RUNTIME");
+        if (!string.IsNullOrWhiteSpace(configured)) {
+            string path = Path.GetFullPath(configured);
+            if (File.Exists(Path.Combine(path, "weaver.dll"))) return path;
+        }
+        foreach (string relative in RuntimeCandidates) {
+            string path = Path.Combine(project, relative);
+            if (File.Exists(Path.Combine(path, "weaver.dll"))) return path;
+        }
+        return null;
+    }
+
     private static string FindProject(string start)
     {
         for (var directory = new DirectoryInfo(start); directory != null; directory = directory.Parent) {
-            if (File.Exists(Path.Combine(directory.FullName, "bin", "FreeCum", "Release", "weaver.dll"))) return directory.FullName;
+            if (FindRuntime(directory.FullName) != null) return directory.FullName;
         }
-        throw new FileNotFoundException("Помести WeaverLoader.exe в папку weaver-rustme. Не найдена bin\\FreeCum\\Release\\weaver.dll.");
+        throw new FileNotFoundException(
+            "Помести WeaverLoader.exe в папку weaver-rustme. Не найдена weaver.dll. " +
+            "Ожидаемые папки: " + string.Join(", ", RuntimeCandidates) +
+            ". Либо задай WEAVER_RUNTIME=<папка с weaver.dll и Loader.exe>.");
     }
 
     private static Process FindGame()
@@ -170,7 +195,8 @@ internal static class WeaverLauncher
 
     private static void Launch(string project, bool checkOnly)
     {
-        string runtime = Path.Combine(project, "bin", "FreeCum", "Release");
+        string runtime = FindRuntime(project);
+        if (runtime == null) throw new FileNotFoundException("Не найдена папка запуска с weaver.dll. Собери проект заново или задай WEAVER_RUNTIME.");
         string injector = Path.Combine(runtime, "Loader.exe");
         string library = Path.Combine(runtime, "weaver.dll");
         string session = Path.Combine(runtime, "session.json");

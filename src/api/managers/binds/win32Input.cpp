@@ -42,14 +42,13 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     }
     if(message==WM_INPUT){RAWINPUT raw{};UINT bytes=sizeof(raw);if(GetRawInputData((HRAWINPUT)lparam,RID_INPUT,&raw,&bytes,sizeof(RAWINPUTHEADER))!=(UINT)-1&&raw.header.dwType==RIM_TYPEKEYBOARD&&raw.data.keyboard.VKey==VK_F5)return DefWindowProcW(window,message,wparam,lparam);}
     if(message==WM_MOUSEWHEEL&&zoom::wheel((float)GET_WHEEL_DELTA_WPARAM(wparam)/WHEEL_DELTA))return 0;
-    if (message == WM_KEYDOWN && wparam == VK_INSERT && !(lparam & (1LL << 30))) menu_open.store(!menu_open.load());
     if (message == WM_KILLFOCUS) menu_open.store(false);
     if (message >= WM_KEYFIRST && message <= WM_KEYLAST || message >= WM_MOUSEFIRST && message <= WM_MOUSELAST || message == WM_KILLFOCUS || message == WM_SETFOCUS) {
         std::lock_guard<std::mutex> lock(event_mutex);
         if (events.size() < 4096) events.push_back({window, message, wparam, lparam});
     }
     if (message == WM_SETCURSOR && menu_open.load()) { SetCursor(LoadCursorW(nullptr, MAKEINTRESOURCEW(32512))); return TRUE; }
-    if (wparam == VK_INSERT && (message == WM_KEYDOWN || message == WM_KEYUP)) return 0;
+    if ((wparam == VK_RSHIFT || (wparam == VK_SHIFT && (lparam & (1LL << 24)))) && (message == WM_KEYDOWN || message == WM_KEYUP)) return 0;
     if (menu_open.load() && (message == WM_INPUT || message >= WM_KEYFIRST && message <= WM_KEYLAST || message >= WM_MOUSEFIRST && message <= WM_MOUSELAST)) {
         const bool forward=screen_walk::forward_keyboard();
         if((message==WM_KEYUP||message==WM_SYSKEYUP)&&screen_walk::movement_key((int)wparam))return CallWindowProcW(previous,window,message,wparam,lparam);

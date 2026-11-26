@@ -161,7 +161,7 @@ struct State
     bool  barsEnable = true;   int barsCustom = 0; bool barsExp = false;
     float hoverRadius = 110.f;
     // settings
-    int   menuKey = ImGuiKey_Insert, reloadKey = ImGuiKey_F7;
+    int   menuKey = ImGuiKey_RightShift, reloadKey = ImGuiKey_F7;
     bool  logWindow = false, bindsIsland = true;
     int   scripts = 3; int lang = 0; float animDur = 120.f; bool devMode = true;
     bool disableShadows = true; int scaleIdx = 4; bool enableVisuals = true;

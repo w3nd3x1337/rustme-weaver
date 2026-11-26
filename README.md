@@ -16,7 +16,7 @@
 
 # weaver
 
-Исходники и запуск находятся в этой папке на рабочем столе. Сборка Release/x64: build.cmd. Проверена MSBuild 2022/v143; альтернативный CMake-проект приложен. Готовая версия: bin/Prediction/Release/weaver.dll.
+Исходники и запуск находятся в этой папке на рабочем столе. Сборка Release/x64: build.cmd. Проверена MSBuild 2022/v143; альтернативный CMake-проект приложен. Готовая версия: bin/FreeCum/Release/weaver.dll, инжектор — bin/FreeCum/Release/Loader.exe, запуск — WeaverLoader.exe в корне.
 
 ## ScreenWalk, независимые размеры и предикт
 

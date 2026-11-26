@@ -82,7 +82,7 @@ inline void draw(float d){
    for(auto& s:active->settings())if(!s->visible||s->visible())setting(s.get());
    ImGui::PushTextWrapPos(ImGui::GetWindowWidth()-12*d);active->drawExtra();ImGui::PopTextWrapPos();ImGui::PopID();
   }ImGui::EndChild();
-  ImGui::SetCursorPos({136*d,size.y-23*d});ImGui::TextDisabled("Insert: menu   |   Drag empty space to move   |   Middle click: bind");
+  ImGui::SetCursorPos({136*d,size.y-23*d});ImGui::TextDisabled("RShift: menu   |   Drag empty space to move   |   Middle click: bind");
  }
  ImGui::End();if(font)ImGui::PopFont();ImGui::GetStyle()=saved;
 }

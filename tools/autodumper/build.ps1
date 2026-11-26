@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot '..\binding\build-fielddump.ps1')
 if ($LASTEXITCODE -ne 0) { throw 'Ошибка сборки FieldDump.exe' }
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

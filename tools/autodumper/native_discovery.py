@@ -22,6 +22,9 @@ def gui_roles(snapshot,baseline,base_session,report):
     leaves=[n for n in old if n.startswith(prefix) and '$' not in n]
     for role in ('guiScreenKlass','guiContainerKlass'):
         previous=old_names.get(int(base_session.get(role,'0x0'),0));matches=set()
+        if previous in new:
+            report['roles'][role].update(status='live-validated',resolvedClass=previous,proof='Stable class name and matching inheritance')
+            continue
         for leaf in leaves:
             ancestors=chain(old,old_names,leaf)
             if previous not in ancestors:continue
@@ -136,7 +139,7 @@ def build(snapshot,cache,report,baseline,base_session,previous=None):
     gui_roles(snapshot,baseline,base_session,report)
     graph=LiveGraph(snapshot,cache)
     try:
-        if report['roles']['worldBaseKlass'].get('status')!='live-validated':raise ValueError('Live world player list has not been proved')
+        if report['roles']['worldBaseKlass'].get('status')!='live-validated':raise ValueError('Игровой мир не загружен: список игроков не подтверждён. Зайди в мир RustMe и повтори запуск.')
         calibrate(graph,report,previous)
         nodes=semantic_graph(graph,report)
     finally:graph.memory.close()

@@ -171,7 +171,7 @@ std::string keyName(int vk) {
     switch (vk) {
         case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN: case VK_PRIOR:
         case VK_NEXT: case VK_END: case VK_HOME: case VK_INSERT: case VK_DELETE:
-        case VK_DIVIDE: case VK_NUMLOCK: case VK_RCONTROL: case VK_RMENU:
+        case VK_DIVIDE: case VK_NUMLOCK: case VK_RCONTROL: case VK_RMENU: case VK_RSHIFT:
         case VK_LWIN: case VK_RWIN: case VK_APPS:
             sc |= 0x100;
             break;

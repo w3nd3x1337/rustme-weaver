@@ -271,9 +271,14 @@ void reset_freecam_frame();
 BOOL WINAPI swap(HDC dc) {
     CallbackGuard guard;
     swap_count.fetch_add(1);
-    static bool toggle_held = false, stop_held = false;
-    HWND window = WindowFromDC(dc);
-    if (window && GetForegroundWindow() == window) {
+    static bool toggle_held = false, stop_held = false, menu_held = false;
+    HWND foreground = GetForegroundWindow();
+    DWORD foreground_pid = 0;
+    if (foreground) GetWindowThreadProcessId(foreground, &foreground_pid);
+    if (foreground && foreground_pid == GetCurrentProcessId()) {
+        bool menu = (GetAsyncKeyState(VK_RSHIFT) & 0x8000) != 0;
+        if (menu && !menu_held) client_gui::detail::menu_open.store(!client_gui::detail::menu_open.load());
+        menu_held = menu;
         bool toggle = (GetAsyncKeyState(VK_F8) & 0x8000) != 0, stop = (GetAsyncKeyState(VK_F10) & 0x8000) != 0;
         if (toggle && !toggle_held) drawing_enabled.store(!drawing_enabled.load());
         if (stop && !stop_held) stop_requested.store(true);

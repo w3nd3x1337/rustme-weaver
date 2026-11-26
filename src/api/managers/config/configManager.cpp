@@ -78,7 +78,7 @@ void load_config() {
     bool esp = true, show_hud = true, show_list = true;
     float width = 1.5f, color[4]{};
     if (!(file >> key >> esp >> show_hud >> show_list >> width >> color[0] >> color[1] >> color[2] >> color[3])) return;
-    if (key < -2 || key > 255 || key == VK_INSERT || !std::isfinite(width)) return;
+    if (key < -2 || key > 255 || key == VK_INSERT || key == VK_RSHIFT || !std::isfinite(width)) return;
     for (float value : color) if (!std::isfinite(value) || value < 0 || value > 1) return;
     binding = key; enabled->store(esp); hud = show_hud; array_list = show_list;
     esp_corners=false;
@@ -151,7 +151,7 @@ void load_config() {
             if(file>>color>>on>>strength>>aspect>>wide>>ratio&&color>=-2&&color<255&&aspect>=-2&&aspect<255&&std::isfinite(strength)&&std::isfinite(ratio)){module_keys[22]=color;module_keys[23]=aspect;client_gui::saturation::enabled=on;client_gui::saturation::strength=std::clamp(strength,0.f,2.5f);client_gui::aspect::enabled=wide;client_gui::aspect::ratio=std::clamp(ratio,.8f,3.f);}}
         else if(tail=="WEAVER_FASTSHOOT_V1"){
             int key=0;float scale=1.25f;if(!(file>>key>>scale))break;
-            if(key>=-2&&key<=255&&key!=VK_INSERT&&std::isfinite(scale)){module_keys[31]=key;client_gui::fastshoot::multiplier=std::clamp(scale,1.f,2.f);}client_gui::fastshoot::enabled=false;
+            if(key>=-2&&key<=255&&key!=VK_INSERT&&key!=VK_RSHIFT&&std::isfinite(scale)){module_keys[31]=key;client_gui::fastshoot::multiplier=std::clamp(scale,1.f,2.f);}client_gui::fastshoot::enabled=false;
         }
         else if(tail=="WEAVER_CHAMS_V1"||tail=="WEAVER_CHAMS_V2"){
             namespace c=client_gui::chams;int key=0,mode=0;float opacity=.65f,speed=1;bool walls=true;

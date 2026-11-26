@@ -72,10 +72,18 @@ def relocate(profile,snapshot,cache):
 
 
 def bind_profile(snapshot,cache,folder):
+    required=['minecraftKlass','entityBaseKlass','boundsKlass','renderManagerKlass','layoutRootKlass','layoutRootOwnerKlass']
     for path in sorted(Path(folder).glob('*.json')):
-        profile=json.loads(path.read_text(encoding='utf-8-sig'))
-        required=['minecraftKlass','entityBaseKlass','boundsKlass','renderManagerKlass','layoutRootKlass','layoutRootOwnerKlass']
-        names={int(k):v for k,v in profile['classes'].items()}
-        if not all(names.get(int(profile['session'][key],0)) in cache['names'] for key in required):continue
-        return relocate(profile,snapshot,cache)
+        try:
+            profile=json.loads(path.read_text(encoding='utf-8-sig'))
+            if not isinstance(profile,dict):continue
+            classes=profile.get('classes');session=profile.get('session')
+            if not isinstance(classes,dict) or not isinstance(session,dict):continue
+            if not all(session.get(key) for key in required):continue
+            names={int(k):v for k,v in classes.items()}
+            if not all(names.get(int(session[key],0)) in cache['names'] for key in required):continue
+            return relocate(profile,snapshot,cache)
+        except (ValueError,KeyError,TypeError,OSError):
+            # A discovery report or an outdated profile is not a bindable native profile.
+            continue
     return None
