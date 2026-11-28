@@ -12,6 +12,7 @@
 #include "client/modules/visuals/native_skins.hpp"
 #include "client/render/renderer.hpp"
 #include "client/modules/combat/aimbot.hpp"
+#include "client/modules/combat/silent_state.hpp"
 #include "client/modules/combat/multipoint.hpp"
 #include <unordered_map>
 #include <limits>
@@ -20,6 +21,7 @@
 #include "client/modules/visuals/viewmodel.hpp"
 #include "client/modules/visuals/particles.hpp"
 #include "client/modules/misc/fastloot.hpp"
+#include "client/modules/misc/autoarmor.hpp"
 #include "api/managers/binds/bindManager.hpp"
 #include "client/modules/visuals/hands.hpp"
 #include "client/modules/display/hud.hpp"
@@ -36,6 +38,7 @@
 #include <unordered_set>
 #include <cstring>
 #include "minhook/include/MinHook.h"
+#include <tlhelp32.h>
 namespace internal_client {
 using SwapFn=BOOL (WINAPI*)(HDC);
 using TranslateFFn=void (APIENTRY*)(GLfloat,GLfloat,GLfloat);
@@ -65,10 +68,12 @@ std::array<unsigned,2> axis_votes{};
 std::atomic<unsigned> callbacks{0};
 bool hooks_initialized{};
 struct CallbackGuard { CallbackGuard() { callbacks.fetch_add(1); } ~CallbackGuard() { callbacks.fetch_sub(1); } };
+#include "client/hooks/loot_bridge.inc"
 
 void capture_aim_depth() {
     using namespace client_gui;
-    if(client_gui::freecam::active.load()||depth_captured||!detail::aim_on||detail::menu_open.load()||!detail::game_window||GetForegroundWindow()!=detail::game_window||(!detail::aim_always&&!(GetAsyncKeyState(VK_RBUTTON)&0x8000))||pending_boxes.empty())return;
+    bool held=aim::activation_held((GetAsyncKeyState(VK_RBUTTON)&0x8000)!=0,(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0,aim::silent::enabled.load());
+    if(client_gui::freecam::active.load()||depth_captured||!detail::aim_on||detail::menu_open.load()||!detail::game_window||GetForegroundWindow()!=detail::game_window||(!detail::aim_always&&!held)||pending_boxes.empty())return;
     if(wglGetCurrentContext()!=detail::game_context)return;
     GLint viewport_values[4]{},bits=0;glGetIntegerv(GL_VIEWPORT,viewport_values);glGetIntegerv(GL_DEPTH_BITS,&bits);
     RECT client{};if(!GetClientRect(detail::game_window,&client)||viewport_values[2]!=client.right||viewport_values[3]!=client.bottom||bits<16)return;
@@ -87,12 +92,12 @@ void capture_aim_depth() {
         if(box.context!=wglGetCurrentContext()||box.viewport[2]!=viewport_values[2]||box.viewport[3]!=viewport_values[3])continue;
         struct Query {aim::Point point;int x,y;};std::vector<Query> queries;
         int left=box.viewport[0]+box.viewport[2],bottom=box.viewport[1]+box.viewport[3],right=box.viewport[0],top=box.viewport[1];
-        for(auto local:aim::points(box.width,box.height,box.depth,detail::aim_part,detail::aim_multipoints)){
-            auto point=aim::front_surface(box.modelview,local,box.width,box.height,box.depth,detail::aim_part);
+        for(auto probe:aim::probes(box.width,box.height,box.depth,detail::aim_part,detail::aim_multipoints,aim::silent::enabled.load())){
+            auto point=aim::front_surface(box.modelview,probe.local,box.width,box.height,box.depth,probe.part);
             auto pixel=aim::project_point(box.projection,point,box.viewport);
             if(!pixel.valid)continue;
             double distance=std::hypot(std::hypot(point.x,point.y),point.z),angle=std::acos(std::clamp(-point.z/distance,-1.,1.))*180/3.141592653589793;
-            if(point.index!=0&&angle>aim::selection_fov(detail::aim_fov,base_fov,float(box.projection[5]))*.5+2)continue;
+            if(point.index!=0&&box.entity!=aim::silent::burst_target.load()&&angle>aim::selection_fov(detail::aim_fov,base_fov,float(box.projection[5]))*.5+2)continue;
             int x=std::clamp(static_cast<int>(pixel.x),box.viewport[0],box.viewport[0]+box.viewport[2]-1),y=std::clamp(static_cast<int>(pixel.y),box.viewport[1],box.viewport[1]+box.viewport[3]-1);
             queries.push_back({point,x,y});left=std::min(left,x);right=std::max(right,x);bottom=std::min(bottom,y);top=std::max(top,y);
         }
@@ -172,7 +177,7 @@ unsigned render_pending() {
             int axis=preferred_axis.load();if(axis<0)axis=1;
             std::vector<client_gui::ArrowTarget> targets;
             std::vector<client_gui::aim::Candidate> aim_targets;
-            client_gui::prediction::set_status(!client_gui::detail::aim_predict?client_gui::prediction::Status::Off:client_gui::detail::aim_predict_mode==1?client_gui::prediction::Status::Normal:!frame.ballistics.valid?client_gui::prediction::Status::NoProfile:!frame.ballistics.ping_valid?client_gui::prediction::Status::NoPing:client_gui::prediction::Status::Smart);
+            client_gui::prediction::Result idle_prediction;idle_prediction.status=!client_gui::detail::aim_predict?client_gui::prediction::Status::Off:!frame.ballistics.valid?client_gui::prediction::Status::NoProfile:!frame.ballistics.ping_valid?client_gui::prediction::Status::NoPing:client_gui::detail::aim_predict_mode==1?client_gui::prediction::Status::Normal:client_gui::prediction::Status::Smart;client_gui::prediction::record(idle_prediction);
             auto hud=frame.hud;hud.ping_ms=frame.ballistics.ping_valid?frame.ballistics.ping_ms:-1;double best_hover=.04;
             for(const auto& entity:frame.entities) {
                 double dx=(entity.min.x+entity.max.x)/2-frame.origins[0].x;
@@ -185,7 +190,8 @@ unsigned render_pending() {
                 double cx=projection[0]*ex+projection[4]*vy+projection[8]*ez+projection[12],cy=projection[1]*ex+projection[5]*vy+projection[9]*ez+projection[13],cw=projection[3]*ex+projection[7]*vy+projection[11]*ez+projection[15];
                 if(cw>1e-6&&std::abs(cx)<=cw&&std::abs(cy)<=cw){auto display=ImGui::GetIO().DisplaySize;direction.screen_x=static_cast<float>((cx/cw+1)*display.x/2);direction.screen_y=static_cast<float>((1-cy/cw)*display.y/2);direction.projected=true;}
                 targets.push_back(direction);
-                auto velocity=velocity_tracker.observe(entity.address,{(entity.min.x+entity.max.x)/2,entity.min.y,(entity.min.z+entity.max.z)/2},frame.sample_tick*.001);
+                auto tracking_id=entity.name.empty()?entity.address:std::hash<std::string>{}(entity.name);
+                auto velocity=velocity_tracker.observe(tracking_id,{(entity.min.x+entity.max.x)/2,entity.min.y,(entity.min.z+entity.max.z)/2},frame.sample_tick*.001);
                 double fraction=client_gui::detail::aim_part==0?.92:client_gui::detail::aim_part==1?.63:.16;
                 double target_y=dy+(entity.max.y-entity.min.y)*fraction;const auto& camera=frame.camera_matrix;
                 auto captured=std::find_if(pending_boxes.begin(),pending_boxes.end(),[&](const auto& b){return b.entity==entity.address&&b.context==wglGetCurrentContext();});
@@ -197,10 +203,10 @@ unsigned render_pending() {
                         double wy=camera[4]*candidate.x+camera[5]*candidate.y+camera[6]*candidate.z;
                         double wz=camera[8]*candidate.x+camera[9]*candidate.y+camera[10]*candidate.z;
                         auto lead=client_gui::prediction::calculate({axis?wz:wx,wy,axis?wx:wz},velocity,client_gui::detail::aim_predict,client_gui::detail::aim_predict_mode,client_gui::detail::aim_predict_ms*.001,frame.ballistics,age);
-                        client_gui::prediction::set_status(lead.status);
+                        client_gui::prediction::record(lead);
                         if(lead.status==client_gui::prediction::Status::OutOfRange)continue;
                         double lx=axis?lead.offset.z:lead.offset.x,lz=axis?lead.offset.x:lead.offset.z;
-                        candidate.distance=std::hypot(std::hypot(dx,dy),dz);candidate.lead_x=camera[0]*lx+camera[4]*lead.offset.y+camera[8]*lz;candidate.lead_y=camera[1]*lx+camera[5]*lead.offset.y+camera[9]*lz;candidate.lead_z=camera[2]*lx+camera[6]*lead.offset.y+camera[10]*lz;aim_targets.push_back(candidate);
+                        candidate.distance=std::hypot(std::hypot(candidate.x,candidate.y),candidate.z);candidate.lead_x=camera[0]*lx+camera[4]*lead.offset.y+camera[8]*lz;candidate.lead_y=camera[1]*lx+camera[5]*lead.offset.y+camera[9]*lz;candidate.lead_z=camera[2]*lx+camera[6]*lead.offset.y+camera[10]*lz;aim_targets.push_back(candidate);
                     }
                 }
                 if(drawing_enabled.load()) {
@@ -250,8 +256,8 @@ unsigned render_pending() {
             client_gui::particles::step(frame,axis);
             client_gui::display::set_data(std::move(hud));
             client_gui::draw_arrows(targets);
-            client_gui::aim::draw_fov(frame.projection_matrix,frame.base_fov);client_gui::aim::configure_control(frame.mouse_sensitivity,frame.base_fov,frame.invert_mouse,frame.camera_matrix,frame.projection_matrix,frame.input_valid);client_gui::aim::update(aim_targets,axis);
-            client_gui::fastloot::tick(GetForegroundWindow()==client_gui::detail::game_window,client_gui::detail::menu_open.load(),ImGui::GetIO().WantTextInput,client_gui::fastloot::enabled?loot_context():client_gui::fastloot::Context{});
+            client_gui::aim::draw_fov(frame.projection_matrix,frame.base_fov);client_gui::aim::configure_control(frame.mouse_sensitivity,frame.base_fov,frame.invert_mouse,frame.camera_matrix,frame.projection_matrix,frame.input_valid);client_gui::aim::update(aim_targets,axis,depth_captured&&depth_ready.load());
+            loot_bridge::text_input.store(ImGui::GetIO().WantTextInput);
         } else if(drawing_enabled.load())for(const auto& box:pending_boxes) {
             if(box.context==wglGetCurrentContext()&&client_gui::draw_box(box.modelview,box.projection,box.viewport,box.width,box.height,box.depth,box.name,box.item,box.ammo,box.health))++rendered;
         }
@@ -421,9 +427,11 @@ void install_hooks() {
         check_hook(MH_CreateHookApi(L"opengl32.dll","glBindTexture",reinterpret_cast<void*>(&bind_texture),reinterpret_cast<void**>(&original_bind_texture)),"glBindTexture");
         check_hook(MH_CreateHookApi(L"opengl32.dll","glTexSubImage2D",reinterpret_cast<void*>(&upload_texture),reinterpret_cast<void**>(&original_upload)),"glTexSubImage2D");
         check_hook(MH_CreateHookApi(L"opengl32.dll","glGetFloatv",reinterpret_cast<void*>(&get_float),reinterpret_cast<void**>(&original_get_float)),"glGetFloatv");
+        loot_bridge::install();
         check_hook(MH_EnableHook(MH_ALL_HOOKS), "enable");
 }
 void remove_hooks() {
+    loot_bridge::stop();
     if (hooks_initialized) MH_DisableHook(MH_ALL_HOOKS);
     ULONGLONG deadline = GetTickCount64() + 5000;
     while (callbacks.load() && GetTickCount64() < deadline) Sleep(10);

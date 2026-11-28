@@ -1,84 +1,61 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "client/modules/misc/fastloot.hpp"
+#include "client/modules/misc/autoarmor.hpp"
 #include "client/ui/Menu/guiState.hpp"
 #include <windows.h>
 #include <algorithm>
 #include <cmath>
-#include <unordered_set>
+#include <unordered_map>
 namespace client_gui::fastloot {
-bool enabled=false,hold_shift=true,all_slots=true;
-int activation=0;
+bool enabled=false,hold_shift=true,all_slots=true,instant=true;
+int activation=2;
 float rate=25;
 std::atomic<unsigned> sent{0},available{0},confirmed{0},failed{0};
+std::atomic<bool> direct_ready{false};
 namespace {
-ULONGLONG next_click{};
-enum class Phase {Idle,Hover,Pressed,Await};
-Phase phase=Phase::Idle;
-Target pending{};unsigned attempts{};
-uintptr_t current_screen{};
-std::unordered_set<uintptr_t> visited;
-POINT origin{},last_cursor{};
-bool captured=false,shift_owned=false,left_owned=false;
-bool key(bool down) {
-    INPUT input{};input.type=INPUT_KEYBOARD;input.ki.wScan=static_cast<WORD>(MapVirtualKeyW(VK_LSHIFT,MAPVK_VK_TO_VSC));
-    input.ki.dwFlags=KEYEVENTF_SCANCODE|(down?0:KEYEVENTF_KEYUP);
-    if(SendInput(1,&input,sizeof(input))!=1)return false;
-    shift_owned=down;return true;
+ActionSender sender{};
+uintptr_t screen{};
+Target pending{};
+bool waiting{},pending_armor{};
+uint64_t deadline{},next_action{};
+struct Retry {unsigned attempts{};uint64_t after{};};
+std::unordered_map<uintptr_t,Retry> retries;
 }
-bool mouse(bool down) {
-    INPUT input{};input.type=INPUT_MOUSE;input.mi.dwFlags=down?MOUSEEVENTF_LEFTDOWN:MOUSEEVENTF_LEFTUP;
-    if(SendInput(1,&input,sizeof(input))!=1)return false;
-    left_owned=down;return true;
+void set_action_sender(ActionSender value){sender=value;direct_ready.store(value!=nullptr);release();}
+void release(){screen=0;pending={};waiting=false;deadline=next_action=0;retries.clear();}
+void tick(const Input& input,const Context& context){
+ available.store(static_cast<unsigned>(context.targets.size()));
+ bool armor=autoarmor::enabled&&context.corpse;
+ bool loot=enabled&&(activation==2||input.activation_down);
+ if((!armor&&!loot)||!input.focused||input.menu_open||input.text_input||!context.screen||!sender){release();return;}
+ if(screen!=context.screen){release();screen=context.screen;}
+ if(waiting){
+  auto found=std::find_if(context.targets.begin(),context.targets.end(),[](const Target& t){return t.slot==pending.slot&&t.stack==pending.stack&&t.identifier==pending.identifier;});
+  if(found==context.targets.end()){
+   confirmed.fetch_add(1);if(pending_armor)autoarmor::equipped.fetch_add(1);
+   retries.erase(pending.slot);waiting=false;
+  }else if(input.now<deadline)return;
+  else {failed.fetch_add(1);auto& retry=retries[pending.slot];++retry.attempts;retry.after=input.now+(retry.attempts>=3?1000:80);waiting=false;}
+ }
+ if(input.left_down||input.now<next_action)return;
+ const Target* selected=nullptr;bool selected_armor=false;
+ for(const auto& target:context.targets){
+  auto retry=retries.find(target.slot);if(retry!=retries.end()&&input.now<retry->second.after)continue;
+  bool clothing=armor&&(target.equipment||autoarmor::wearable(target.identifier));
+  if(!clothing&&!loot)continue;
+  if(!clothing&&!all_slots&&(std::abs(input.cursor_x-target.x)>28||std::abs(input.cursor_y-target.y)>28))continue;
+  if(!selected||(clothing&&!selected_armor)||(clothing&&selected_armor&&autoarmor::priority(target.identifier)>autoarmor::priority(selected->identifier))){selected=&target;selected_armor=clothing;}
+ }
+ if(!selected)return;
+ if(!sender(context,*selected,selected_armor,!selected_armor&&(all_slots||hold_shift)))return;
+ pending=*selected;pending_armor=selected_armor;waiting=true;deadline=input.now+500;sent.fetch_add(1);
+ auto speed=std::isfinite(rate)?std::clamp(rate,2.f,40.f):25.f;
+ next_action=(instant||selected_armor)?input.now:input.now+static_cast<uint64_t>(1000.f/speed);
 }
-}
-void release() {
-    if(left_owned){INPUT up{};up.type=INPUT_MOUSE;up.mi.dwFlags=MOUSEEVENTF_LEFTUP;if(SendInput(1,&up,sizeof(up))==1)left_owned=false;}
-    if(shift_owned)key(false);
-    if(captured){POINT now{};if(GetCursorPos(&now)&&now.x==last_cursor.x&&now.y==last_cursor.y&&GetForegroundWindow()==detail::game_window)SetCursorPos(origin.x,origin.y);}
-    captured=false;current_screen=0;visited.clear();next_click=0;phase=Phase::Idle;pending={};attempts=0;
-}
-void tick(bool focused,bool menu_open,bool text_input,const Context& context) {
-    available.store(static_cast<unsigned>(context.targets.size()));
-    if(!enabled||!focused||menu_open||text_input||!context.screen||!(GetAsyncKeyState(activation==1?VK_RBUTTON:VK_MENU)&0x8000)){release();return;}
-    if(current_screen!=context.screen){release();current_screen=context.screen;}
-    bool use_shift=all_slots||hold_shift;
-    if(!use_shift&&shift_owned&&!key(false))return;
-    ULONGLONG now=GetTickCount64();if(next_click&&now<next_click)return;
-    auto present=std::find_if(context.targets.begin(),context.targets.end(),[](const Target& value){return value.slot==pending.slot&&value.stack==pending.stack;});
-    if(phase==Phase::Pressed) {
-        if(!mouse(false))return;
-        sent.fetch_add(1,std::memory_order_relaxed);phase=Phase::Await;next_click=now+180;return;
-    }
-    if(phase==Phase::Await) {
-        if(present==context.targets.end()){confirmed.fetch_add(1,std::memory_order_relaxed);visited.insert(pending.slot);phase=Phase::Idle;}
-        else if(attempts>=2){failed.fetch_add(1,std::memory_order_relaxed);visited.insert(pending.slot);phase=Phase::Idle;}
-        else {phase=Phase::Hover;next_click=now+50;return;}
-    }
-    if(phase==Phase::Hover) {
-        if(present==context.targets.end()){phase=Phase::Idle;return;}
-        if(use_shift&&!(GetAsyncKeyState(VK_SHIFT)&0x8000)){if(!key(true))return;next_click=now+60;return;}
-        if(!mouse(true))return;
-        ++attempts;phase=Phase::Pressed;next_click=now+60;return;
-    }
-    if(GetAsyncKeyState(VK_LBUTTON)&0x8000)return;
-    float speed=std::isfinite(rate)?std::clamp(rate,2.f,40.f):25.f;
-    POINT cursor{};if(!GetCursorPos(&cursor))return;
-    POINT client_cursor=cursor;if(!ScreenToClient(detail::game_window,&client_cursor))return;
-    const Target* target=nullptr;
-    for(const auto& slot:context.targets){
-        if(visited.count(slot.slot))continue;
-        if(!all_slots&&(std::abs(client_cursor.x-slot.x)>28||std::abs(client_cursor.y-slot.y)>28))continue;
-        target=&slot;break;
-    }
-    if(!target){if(shift_owned)key(false);return;}
-    if(use_shift&&!shift_owned&&!(GetAsyncKeyState(VK_SHIFT)&0x8000)&&!key(true))return;
-    if(all_slots){
-        POINT point{target->x,target->y};if(!ClientToScreen(detail::game_window,&point)){release();return;}
-        if(!captured){origin=cursor;captured=true;}
-        if(!SetCursorPos(point.x,point.y)){release();return;}last_cursor=point;
-    }
-    pending=*target;attempts=0;phase=Phase::Hover;
-    next_click=now+std::max<ULONGLONG>(60,static_cast<ULONGLONG>(1000.f/speed));
+void tick(bool focused,bool menu_open,bool text_input,const Context& context){
+ POINT cursor{};GetCursorPos(&cursor);ScreenToClient(detail::game_window,&cursor);
+ Input input{focused,menu_open,text_input,(GetAsyncKeyState(activation==1?VK_RBUTTON:VK_MENU)&0x8000)!=0,(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0,cursor.x,cursor.y,GetTickCount64()};
+ tick(input,context);
 }
 }

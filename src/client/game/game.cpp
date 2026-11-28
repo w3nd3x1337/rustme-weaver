@@ -8,6 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "client/client.hpp"
+#include "client/modules/combat/silent_state.hpp"
 #include "client/hooks/hooks.hpp"
 #include "client/render/renderer.hpp"
 #include <gl/GL.h>
@@ -69,6 +70,7 @@ std::string property(const std::string& json, const std::string& key) {
 
 #include "client/game/layout22.inc"
 #include "client/game/auto_native.inc"
+#include "client/game/loot_native.inc"
 
 void load_session() {
     std::ifstream file(directory / L"session.json", std::ios::binary);
@@ -115,6 +117,7 @@ void load_session() {
     if(boxed_layout){session.boxed_integer=number("boxedIntegerKlass");session.boxed_long=number("boxedLongKlass");}
     layout22::load(json);
     auto_native::load(json);
+    loot_native::load();
     if(layout22::active)log_line("Live layout "+layout_version+(boxed_layout?": boxed coordinates, players and camera; module migration in progress":": dynamic fields and rotated AABB"));
 }
 
@@ -161,8 +164,10 @@ bool inherits(Address object,Address expected) {
     return false;
 }
 }
+bool loot_bindings_ready(){return auto_native::active?loot_native::layout.ready:session.loot_widget&&session.loot_slot;}
 client_gui::fastloot::Context loot_context() {
     client_gui::fastloot::Context result;
+    if(auto_native::active)return loot_native::context();
     if(!session.pid||layout22::active)return result;
     try {
         Address mc=oop(mirror(session.minecraft)+0x70);require_type(mc,session.minecraft);
@@ -639,6 +644,10 @@ void update_game_effects(bool restore){if(!session.pid)return;if(auto_native::ac
  float zero=0;for(auto offset:recoil_offsets)if(!safe_copy(reinterpret_cast<void*>(current+offset),&zero,4))return;client_gui::detail::recoil_ready.store(true);
  }catch(...){}
  if(restore)recoil_patches.clear();
+}
+
+void update_weapon_effects(Address profile,bool restore){
+ if(session.pid&&auto_native::active)auto_native::weapon_effects(profile,restore);
 }
 
 }

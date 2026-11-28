@@ -3,8 +3,9 @@
 #include <cmath>
 #include <cstdint>
 namespace client_gui::fastshoot {
-inline bool enabled=false;
+inline std::atomic<bool> enabled{false};
 inline float multiplier=1.25f;
+inline int burst=3;
 inline std::atomic<bool> active{false};
 inline std::atomic<std::int64_t> original_rate{0},local_rate{0};
 // Bounds come from the current cadence class's validated constructor message.

@@ -476,6 +476,14 @@ def run_dump(args, run):
     for runtime in (PROJECT / 'bin').glob('*/Release'):
         if (runtime / 'weaver.dll').exists():
             changes[runtime / 'session.json'] = payload
+    loot_reference=HERE/'reference'/'loot-layout.json'
+    if loot_reference.exists():
+        from module_loot import rebind
+        loot_layout=rebind(read_json(loot_reference),cache,snapshot)
+        if loot_layout is None:loot_layout={'processId':target['pid'],'processStartUtcTicks':target['ticks'],'supported':False}
+        for path in list(changes):
+            if path.name=='session.json' and 'bin' in path.relative_to(PROJECT).parts:
+                changes[path.with_name('loot-layout.json')]=json_bytes(loot_layout)
     if fresh_icons:
         first = fresh_icons.decode('utf-8-sig').splitlines()[0].split()
         if first[:2] == ['WEAVER_ICONS', '2'] and first[2:] == [str(target['pid']), target['ticks']]:

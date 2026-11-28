@@ -1,0 +1,134 @@
+{
+  "roles": {
+    "screenKlass": "rustme/3592988846521",
+    "widgetBaseKlass": "ru/rustme/ui/element/widget/220464352373518",
+    "slotWidgetKlass": "rustme/46888306891",
+    "containerModelKlass": "rustme/9153902391",
+    "sourceInventoryKlass": "rustme/17015298284899",
+    "slotCallbackKlass": "rustme/3176057025259",
+    "propertyKlass": "rustme/58105488951813",
+    "positionKlass": "rustme/5838310071928",
+    "extentKlass": "rustme/139769679997900",
+    "anchorKlass": "rustme/31687525231",
+    "slotBaseKlass": "rustme/2604571361348"
+  },
+  "layout": {
+    "processId": 36664,
+    "processStartUtcTicks": "639314821519489535",
+    "screenKlass": "0x7C1108000",
+    "widgetBaseKlass": "0x7C0D12BB8",
+    "slotWidgetKlass": "0x7C0F19BD0",
+    "containerModelKlass": "0x7C1109040",
+    "sourceInventoryKlass": "0x7C11077A0",
+    "slotCallbackKlass": "0x7C11174B8",
+    "propertyKlass": "0x7C06EEEC0",
+    "positionKlass": "0x7C06EABF8",
+    "extentKlass": "0x7C06EB4C8",
+    "anchorKlass": "0x7C06EE5F0",
+    "screenNodes": 64,
+    "screenModel": 120,
+    "modelSource": 52,
+    "sourceIdentifier": 36,
+    "widgetChildren": 68,
+    "widgetScale": 36,
+    "widgetParent": 48,
+    "widgetStack": 124,
+    "widgetSlot": 112,
+    "propertyValue": 12,
+    "callbackSlot": 12,
+    "slotOwner": 28,
+    "widgetOffset": 76,
+    "widgetSize": 60,
+    "pairValue": 12,
+    "pairCache": 20,
+    "widgetAnchor": 64,
+    "widgetPivot": 52,
+    "vectorX": 20,
+    "vectorY": 16,
+    "slotBaseKlass": "0x7C0F86FA0",
+    "slotIndex": 12
+  },
+  "evidence": "Two captured corpse containers and complete recursive widget hierarchy; exact source inventory identity, stack identity, 37 local and 37 source slots; slot center math checked against live screenshot.",
+  "checks": {
+    "screenNodes": {
+      "role": "screenKlass",
+      "name": "Eed",
+      "type": "Ljava/lang/Object;"
+    },
+    "screenModel": {
+      "role": "screenKlass",
+      "name": "tZc",
+      "type": "Ljava/lang/Object;"
+    },
+    "modelSource": {
+      "role": "containerModelKlass",
+      "name": "Uvc",
+      "type": "Ljava/lang/Object;"
+    },
+    "sourceIdentifier": {
+      "role": "sourceInventoryKlass",
+      "name": "XK",
+      "type": "Ljava/lang/Object;"
+    },
+    "widgetChildren": {
+      "role": "widgetBaseKlass",
+      "name": "krd",
+      "type": "Ljava/lang/Object;"
+    },
+    "widgetScale": {
+      "role": "widgetBaseKlass",
+      "name": "boolean",
+      "type": "F"
+    },
+    "widgetParent": {
+      "role": "widgetBaseKlass",
+      "name": "jrd",
+      "type": "Ljava/lang/Object;"
+    },
+    "widgetStack": {
+      "role": "slotWidgetKlass",
+      "name": "Iod",
+      "type": "Ljava/lang/Object;"
+    },
+    "widgetSlot": {
+      "role": "slotWidgetKlass",
+      "name": "Dod",
+      "type": "Ljava/lang/Object;"
+    },
+    "propertyValue": {
+      "role": "propertyKlass",
+      "name": "abstract",
+      "type": "Ljava/lang/Object;"
+    },
+    "callbackSlot": {
+      "role": "slotCallbackKlass",
+      "name": "zwd",
+      "type": "Ljava/lang/Object;"
+    },
+    "widgetOffset": {
+      "role": "widgetBaseKlass",
+      "name": "crd",
+      "type": "Ljava/lang/Object;"
+    },
+    "widgetSize": {
+      "role": "widgetBaseKlass",
+      "name": "nrd",
+      "type": "Ljava/lang/Object;"
+    },
+    "widgetAnchor": {
+      "role": "widgetBaseKlass",
+      "name": "frd",
+      "type": "Ljava/lang/Object;"
+    },
+    "widgetPivot": {
+      "role": "widgetBaseKlass",
+      "name": "erd",
+      "type": "Ljava/lang/Object;"
+    },
+    "slotIndex": {
+      "role": "slotBaseKlass",
+      "name": "byte",
+      "type": "I"
+    }
+  }
+}

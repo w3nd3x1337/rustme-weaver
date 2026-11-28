@@ -1,5 +1,6 @@
 #include "client/modules/display/hud.hpp"
 #include "client/modules/combat/fastshoot.hpp"
+#include "client/modules/misc/autoarmor.hpp"
 #include "client/modules/combat/hit_notification.hpp"
 #include "client/modules/combat/hit_feedback.hpp"
 #include "client/modules/combat/silent_state.hpp"
@@ -22,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <sstream>
 #include <cfloat>
 #include "client/modules/movement/freecam.hpp"
 #include "client/modules/visuals/hands.hpp"
@@ -86,8 +88,11 @@ void save_config() {
     file<<"WEAVER_ITEM_V5 "<<esp_item_icon<<' '<<esp_icon_size<<'\n';
     {namespace vm=client_gui::viewmodel;file<<"WEAVER_VIEWMODEL_V1 "<<vm::enabled<<' '<<vm::offset_x<<' '<<vm::offset_y<<' '<<vm::offset_z<<' '<<vm::scale<<' '<<vm::pitch<<' '<<vm::yaw<<' '<<vm::roll<<'\n';}
     {namespace pt=client_gui::particles;file<<"WEAVER_PARTICLES_V1 "<<pt::enabled<<' '<<pt::on_walk<<' '<<pt::on_players<<' '<<pt::on_idle<<' '<<pt::color_mode<<' '<<pt::shape<<' '<<pt::rate<<' '<<pt::size<<' '<<pt::lifetime<<' '<<pt::gravity<<' '<<pt::glow<<'\n';}
-    {namespace fl=client_gui::fastloot;file<<"WEAVER_FASTLOOT_V2 "<<fl::enabled<<' '<<fl::rate<<' '<<fl::hold_shift<<' '<<fl::all_slots<<' '<<fl::activation<<' '<<module_keys[18]<<'\n';}
-    file<<"WEAVER_FASTSHOOT_V1 "<<module_keys[31]<<' '<<client_gui::fastshoot::multiplier<<'\n';
+    {namespace fl=client_gui::fastloot;file<<"WEAVER_FASTLOOT_V3 "<<fl::enabled<<' '<<fl::rate<<' '<<fl::hold_shift<<' '<<fl::all_slots<<' '<<fl::activation<<' '<<module_keys[18]<<'\n';}
+    file<<"WEAVER_FASTSHOOT_V2 "<<module_keys[32]<<' '<<client_gui::fastshoot::multiplier<<' '<<client_gui::fastshoot::burst<<'\n';
+    file<<"WEAVER_AUTOARMOR_V1 "<<client_gui::autoarmor::enabled<<' '<<module_keys[33]<<'\n';
+    file<<"WEAVER_FASTLOOT_INSTANT_V1 "<<client_gui::fastloot::instant<<'\n';
+    file<<"WEAVER_PREDICTION_V2 "<<aim_predict<<' '<<aim_predict_mode<<' '<<aim_predict_ms<<'\n';
     file<<"WEAVER_TIMER_V1 "<<module_keys[19]<<' '<<client_gui::timer::multiplier<<'\n';
     file<<"WEAVER_SPRINT_V1 "<<module_keys[21]<<' '<<client_gui::movement_assist::auto_sprint<<'\n';
     file<<"WEAVER_AMBIENCE_V1 "<<module_keys[20]<<' '<<client_gui::ambience::enabled<<' '<<client_gui::ambience::preset<<' '<<client_gui::ambience::brightness<<' '<<client_gui::ambience::rotation<<'\n';
@@ -146,6 +151,8 @@ void load_config() {
     }
     // Настройки иконки предмета дописаны отдельной строкой, чтобы старые конфиги читались как раньше.
     client_gui::friends::names.clear();
+    // The old fixed-time predictor is migrated once; V2 preserves later choices.
+    aim_predict=true;aim_predict_mode=0;aim_predict_ms=0;
     std::string tail;
     while(file>>tail){
         if(tail=="WEAVER_ITEM_V1"||tail=="WEAVER_ITEM_V2"||tail=="WEAVER_ITEM_V3"||tail=="WEAVER_ITEM_V4"){bool icon=true,ammo=true;float size=36;
@@ -165,11 +172,11 @@ void load_config() {
             pt::color_mode=std::clamp(mode,0,1);pt::shape=std::clamp(form,0,10);
             pt::rate=std::clamp(density,2.f,60.f);pt::size=std::clamp(radius,1.f,12.f);
             pt::lifetime=std::clamp(life,.3f,5.f);pt::gravity=std::clamp(fall,0.f,5.f);}}
-        else if(tail=="WEAVER_FASTLOOT_V1"||tail=="WEAVER_FASTLOOT_V2"){namespace fl=client_gui::fastloot;
+        else if(tail=="WEAVER_FASTLOOT_V1"||tail=="WEAVER_FASTLOOT_V2"||tail=="WEAVER_FASTLOOT_V3"){namespace fl=client_gui::fastloot;
             bool on=false,shift=true,all=true;float speed=25;int activation=0,bind=0;
             if(!(file>>on>>speed>>shift))break;
-            if(tail=="WEAVER_FASTLOOT_V2"&&!(file>>all>>activation>>bind))break;
-            if(std::isfinite(speed)&&activation>=0&&activation<=1&&bind>=-2&&bind<255){fl::enabled=on;fl::rate=std::clamp(speed,2.f,40.f);fl::hold_shift=shift;fl::all_slots=all;fl::activation=activation;module_keys[18]=bind;}}
+            if(tail!="WEAVER_FASTLOOT_V1"&&!(file>>all>>activation>>bind))break;
+            if(std::isfinite(speed)&&activation>=0&&activation<=2&&bind>=-2&&bind<255){fl::enabled=on;fl::rate=std::clamp(speed,2.f,40.f);fl::hold_shift=shift;fl::all_slots=all;fl::activation=tail=="WEAVER_FASTLOOT_V3"?activation:2;module_keys[18]=bind;}}
         else if(tail=="WEAVER_ASSIST_V1"){int retired=0,sprint=0;bool on=false;float speed=0,delay=0;
             if(file>>retired>>sprint>>on>>speed>>delay&&sprint>=-2&&sprint<255){module_keys[20]=0;module_keys[21]=sprint;client_gui::movement_assist::auto_sprint=on;}}
         else if(tail=="WEAVER_SPRINT_V1"){int key=0;bool on=false;if(file>>key>>on&&key>=-2&&key<255){module_keys[21]=key;client_gui::movement_assist::auto_sprint=on;}}
@@ -178,10 +185,14 @@ void load_config() {
         else if(tail=="WEAVER_FOV_V1"){int key=0;bool on=false;float value=100;if(file>>key>>on>>value&&key>=-2&&key<255&&std::isfinite(value)){module_keys[24]=key;client_gui::fov::enabled=on;client_gui::fov::degrees=std::clamp(value,30.f,150.f);}}
         else if(tail=="WEAVER_COLOR_V1"){int color=0,aspect=0;bool on=false,wide=false;float strength=1.3f,ratio=1.333333f;
             if(file>>color>>on>>strength>>aspect>>wide>>ratio&&color>=-2&&color<255&&aspect>=-2&&aspect<255&&std::isfinite(strength)&&std::isfinite(ratio)){module_keys[22]=color;module_keys[23]=aspect;client_gui::saturation::enabled=on;client_gui::saturation::strength=std::clamp(strength,0.f,2.5f);client_gui::aspect::enabled=wide;client_gui::aspect::ratio=std::clamp(ratio,.8f,3.f);}}
-        else if(tail=="WEAVER_FASTSHOOT_V1"){
+        else if(tail=="WEAVER_FASTSHOOT_V1"||tail=="WEAVER_FASTSHOOT_V2"){
             int key=0;float scale=1.25f;if(!(file>>key>>scale))break;
-            if(key>=-2&&key<=255&&key!=VK_INSERT&&key!=VK_RSHIFT&&std::isfinite(scale)){module_keys[31]=key;client_gui::fastshoot::multiplier=std::clamp(scale,1.f,2.f);}client_gui::fastshoot::enabled=false;
+            if(key>=-2&&key<=255&&key!=VK_INSERT&&key!=VK_RSHIFT&&std::isfinite(scale)){module_keys[32]=key;client_gui::fastshoot::multiplier=std::clamp(scale,1.f,2.f);}
+            if(tail=="WEAVER_FASTSHOOT_V2"){int count=1;if(!(file>>count))break;client_gui::fastshoot::burst=std::clamp(count,1,8);}client_gui::fastshoot::enabled=false;
         }
+        else if(tail=="WEAVER_AUTOARMOR_V1"){bool on=false;int key=0;if(file>>on>>key&&key>=-2&&key<=255){client_gui::autoarmor::enabled=on;module_keys[33]=key;}}
+        else if(tail=="WEAVER_FASTLOOT_INSTANT_V1"){file>>client_gui::fastloot::instant;}
+        else if(tail=="WEAVER_PREDICTION_V2"){bool on=true;int mode=0;float correction=0;if(file>>on>>mode>>correction&&std::isfinite(correction)){aim_predict=on;aim_predict_mode=std::clamp(mode,0,1);aim_predict_ms=std::clamp(correction,0.f,1000.f);}}
         else if(tail=="WEAVER_CHAMS_V1"||tail=="WEAVER_CHAMS_V2"){
             namespace c=client_gui::chams;int key=0,mode=0;float opacity=.65f,speed=1;bool walls=true;
             if(!(file>>key))break;if(tail=="WEAVER_CHAMS_V2"&&!(file>>walls))break;
@@ -215,9 +226,9 @@ void load_config() {
         else if(tail=="WEAVER_HUD_POSITIONS_V1"){if(!client_gui::display::load_positions(file))break;}
         else if(tail=="WEAVER_HUD_ARRAY_POSITION_V1"){if(!client_gui::display::load_array_position(file))break;}
         else if(tail=="WEAVER_MODULE_KEYS_V1"){
-            auto keys=module_keys;bool valid=true;
-            for(int& key:keys)if(!(file>>key)||key< -2||key>255)valid=false;
-            if(!valid)break;module_keys=keys;binding.store(module_keys[0]);
+            auto keys=module_keys;bool valid=true;std::string row;std::getline(file,row);std::istringstream values(row);unsigned count=0;int key=0;
+            while(values>>key){if(count>=keys.size()||key< -2||key>255){valid=false;break;}keys[count++]=key;}
+            if(!valid||count<33)break;module_keys=keys;binding.store(module_keys[0]);
         }
         else break;
     }

@@ -426,8 +426,7 @@ void build_options(Page &page) {
   }
   const std::string name = mod->name();
   if(name=="FastShoot"){
-    label(page,"Эксперимент: серверные выстрелы не подтверждены");
-    label(page,"",[]{return fastshoot::active.load()?"Локальный профиль изменён":"Ожидание подходящего оружия";});
+    label(page,"Ускорение отключено: сервер отклоняет дополнительные выстрелы");
   } else if (name == "SkinChanger") {
     label(page,"Раскраски оружия от первого лица");
     label(page,"",[]{return native_skins::ready.load()?"Текстуры подтверждены":"Ожидание оружия и выбранного скина";});

@@ -24,6 +24,7 @@
 #include "client/modules/visuals/viewmodel.hpp"
 #include "client/modules/visuals/particles.hpp"
 #include "client/modules/misc/fastloot.hpp"
+#include "client/modules/misc/autoarmor.hpp"
 #include <sstream>
 #include "client/modules/movement/timer.hpp"
 #include <array>
@@ -36,7 +37,8 @@ class Adapter final:public weaver::Module {
     int id_;
 public:
     Adapter(const char* name,const char* description,weaver::Category category,int id):Module(name,description,category),id_(id) {
-        if(id==32){addFloat("Множитель","Локальная частота стрельбы активного профиля",&client_gui::fastshoot::multiplier,1.f,2.f,"%.2f");
+        if(id==33){
+        }else if(id==32){
         }else if(id==31){
         }else if(id==30){namespace s=client_gui::native_skins;s::initialize();
             addEnum("Оружие","Выбор оружия",&s::weapon,s::weapon_names());
@@ -84,9 +86,10 @@ public:
         else if(id==23){addFloat("Соотношение сторон","4:3 = 1.33, 16:9 = 1.78",&client_gui::aspect::ratio,.8f,3.f,"%.2f");}
         else if(id==19){addFloat("Множитель","Скорость клиентских тиков",&client_gui::timer::multiplier,1.f,1.25f,"%.2fx");}
         else if(id==18){namespace fl=client_gui::fastloot;
+            addBool("Без задержки","Переносить следующий предмет сразу после подтверждения",&fl::instant);
             addFloat("Скорость","Переносов в секунду",&fl::rate,2,40,"%.0f");
             addBool("Забрать всё","Обойти заполненные слоты контейнера",&fl::all_slots);
-            addEnum("Активация","Удерживайте выбранную кнопку в контейнере",&fl::activation,{"Alt","ПКМ"});
+            addEnum("Активация","Автоматически при открытии контейнера либо по кнопке",&fl::activation,{"Alt","ПКМ","Автоматически"});
             addBool("С шифтом","Держать Shift, чтобы игра переносила стак целиком",&fl::hold_shift);}
         else if(id==17){namespace pt=client_gui::particles;
             addBool("При ходьбе","Частицы под ногами при движении",&pt::on_walk);
@@ -110,19 +113,19 @@ public:
             addFloat("FOV","Поле выбора цели",&aim_fov,1,180,"%.0f");
             addEnum("Место наводки","Точка на теле игрока",&aim_part,{"Голова","Грудь","Ноги"});
             addEnum("Приоритет цели","Как выбирать игрока внутри FOV",&aim_priority,{"Дистанция","Ближе к прицелу","Баланс"});
-            addBool("Multipoint","Искать видимую точку выбранной части тела",&aim_multipoints);
+            addBool("Multipoint","Искать видимую точку; в Silent использовать запасную зону, если основная закрыта",&aim_multipoints);
             addFloat("Smooth","1 — сразу на цель; больше — плавнее",&aim_smooth,1,10,"%.1f");
             addBool("Рисовать FOV","Круг поля выбора цели",&aim_draw_fov);
             addBool("Работать всегда","Наводиться без удержания ПКМ",&aim_always);
             addBool("Предикт","Упреждение по скорости движения цели",&aim_predict);
-            addEnum("Режим предикта","Умный — профиль пули и пинг; обычный — заданное время",&aim_predict_mode,{"Умный","Обычный"});
-            addFloat("Упреждение","Обычный режим: время упреждения",&aim_predict_ms,0,1000,"%.0f мс");
+            addEnum("Режим предикта","Авто: дистанция и баллистика оружия; ручной: дополнительная поправка времени",&aim_predict_mode,{"Авто","Ручная поправка"});
+            addFloat("Поправка времени","Ручной режим: добавить время к расчёту баллистики",&aim_predict_ms,0,1000,"%.0f мс");
         }
     }
     int id()const{return id_;}
     const char* status()const override{if(id_==31&&client_gui::nofall::enabled)return client_gui::nofall::ready.load()?"Эксперимент: локальный сброс":"Ожидание мира";if(id_==18&&client_gui::fastloot::enabled)return client_gui::fastloot::available.load()?"Слоты найдены":"Нет предметов контейнера";if(id_==19&&client_gui::timer::enabled)return client_gui::timer::active.load()?"Применён":"Ожидание мира";if(id_==15&&client_gui::freecam::enabled)return client_gui::freecam::active.load()?"Полёт":"Ожидание камеры";if(id_==16&&client_gui::viewmodel::enabled)return client_gui::viewmodel::active.load()?"Применён":"Ожидание рук";return nullptr;}
     bool holdBind()const override {return id_==5;}
-    bool enabled()const override {if(id_==32)return client_gui::fastshoot::enabled;if(id_==31)return client_gui::nofall::enabled;if(id_==30)return client_gui::native_skins::enabled;if(id_==29)return client_gui::chams::enabled;if(id_==28)return client_gui::crosshair::enabled;if(id_==27)return client_gui::hit_feedback::sound_enabled;if(id_==26)return client_gui::friends::filter;if(id_==25)return client_gui::world_esp::enabled;
+    bool enabled()const override {if(id_==33)return client_gui::autoarmor::enabled;if(id_==32)return client_gui::fastshoot::enabled;if(id_==31)return client_gui::nofall::enabled;if(id_==30)return client_gui::native_skins::enabled;if(id_==29)return client_gui::chams::enabled;if(id_==28)return client_gui::crosshair::enabled;if(id_==27)return client_gui::hit_feedback::sound_enabled;if(id_==26)return client_gui::friends::filter;if(id_==25)return client_gui::world_esp::enabled;
         if(id_==20)return client_gui::ambience::enabled;if(id_==24)return client_gui::fov::enabled;if(id_==21)return client_gui::movement_assist::auto_sprint;if(id_==22)return client_gui::saturation::enabled;if(id_==23)return client_gui::aspect::enabled;
         if(id_==19)return client_gui::timer::enabled;
         if(id_==15)return client_gui::freecam::enabled;
@@ -140,7 +143,7 @@ public:
         if(id_==5)return zoom_on;if(id_==6)return watermark_on;if(id_==7)return keybinds_on;if(id_==8)return status_on;if(id_==9)return targethud_on;
         return false;
     }
-    void setEnabled(bool value)override {if(id_==32)client_gui::fastshoot::enabled=value;if(id_==31)client_gui::nofall::enabled=value;if(id_==30){client_gui::native_skins::enabled=value;}if(id_==29){client_gui::chams::enabled=value;if(!value)client_gui::chams::cancel();}if(id_==28)client_gui::crosshair::enabled=value;if(id_==27)client_gui::hit_feedback::sound_enabled=value;if(id_==26)client_gui::friends::filter=value;if(id_==25)client_gui::world_esp::enabled=value;
+    void setEnabled(bool value)override {if(id_==33)client_gui::autoarmor::enabled=value;if(id_==32)client_gui::fastshoot::enabled=false;if(id_==31)client_gui::nofall::enabled=value;if(id_==30){client_gui::native_skins::enabled=value;}if(id_==29){client_gui::chams::enabled=value;if(!value)client_gui::chams::cancel();}if(id_==28)client_gui::crosshair::enabled=value;if(id_==27)client_gui::hit_feedback::sound_enabled=value;if(id_==26)client_gui::friends::filter=value;if(id_==25)client_gui::world_esp::enabled=value;
         if(id_==20)client_gui::ambience::enabled=value;if(id_==24)client_gui::fov::enabled=value;if(id_==21)client_gui::movement_assist::auto_sprint=value;if(id_==22)client_gui::saturation::enabled=value;if(id_==23)client_gui::aspect::enabled=value;
         if(id_==19)client_gui::timer::enabled=value;
         if(id_==15)client_gui::freecam::enabled=value;if(id_==16)client_gui::viewmodel::enabled=value;if(id_==17){client_gui::particles::enabled=value;if(!value)client_gui::particles::clear();}if(id_==18){client_gui::fastloot::enabled=value;if(!value)client_gui::fastloot::release();}
@@ -186,7 +189,7 @@ void initialize() {
         adapters.emplace_back(std::make_unique<Adapter>("ViewModel","Положение, размер и наклон модели в руках",Category::Visuals,16));
         adapters.emplace_back(std::make_unique<Adapter>("Particles","Частицы у игроков и вокруг камеры",Category::Visuals,17));
         adapters.emplace_back(std::make_unique<Adapter>("Timer","Ускорение клиентских тиков",Category::Movement,19));
-        adapters.emplace_back(std::make_unique<Adapter>("FastLoot","Удерживайте Alt: быстрый перенос из контейнера",Category::Misc,18));
+        adapters.emplace_back(std::make_unique<Adapter>("FastLoot","Быстрый перенос из контейнера без движения мыши",Category::Misc,18));
         adapters.emplace_back(std::make_unique<Adapter>("FreeCum","Свободная камера: WASD, Space/Ctrl, Shift — ускорение",Category::Movement,15));
         adapters.emplace_back(std::make_unique<Adapter>("Ambience","Небо из weaver.tech",Category::Visuals,20));
         adapters.emplace_back(std::make_unique<Adapter>("FovChanger","Настройка поля зрения",Category::Visuals,24));
@@ -198,9 +201,10 @@ void initialize() {
         adapters.emplace_back(std::make_unique<Adapter>("HitSound","Звук при подтверждённом игровом HitMarker",Category::Combat,27));
         adapters.emplace_back(std::make_unique<Adapter>("Crosshair","Градиентные линии при прицеливании",Category::Visuals,28));
         adapters.emplace_back(std::make_unique<Adapter>("Chams","Цвет модели игрока от выбранной темы",Category::Visuals,29));
-        adapters.emplace_back(std::make_unique<Adapter>("FastShoot","Локальная частота стрельбы активного профиля оружия",Category::Combat,32));
+        adapters.emplace_back(std::make_unique<Adapter>("FastShoot","Серверный темп стрельбы; локальное ускорение отклоняется сервером",Category::Combat,32));
         adapters.emplace_back(std::make_unique<Adapter>("SkinChanger","Локальные раскраски оружия в руках; исходная геометрия сохраняется",Category::Visuals,30));
         adapters.emplace_back(std::make_unique<Adapter>("NoFall","Экспериментальный сброс дистанции падения; отмена серверного урона не подтверждена",Category::Player,31));
+        adapters.emplace_back(std::make_unique<Adapter>("AutoArmor","При открытии трупа сначала надевать броню через Ctrl",Category::Player,33));
         for(auto& value:adapters)weaver::modules::add(value.get());
     }
     module_keys[0]=binding.load();
@@ -239,6 +243,7 @@ void commit() {
     {namespace vm=client_gui::viewmodel;out<<' '<<vm::enabled<<' '<<vm::offset_x<<' '<<vm::offset_y<<' '<<vm::offset_z<<' '<<vm::scale<<' '<<vm::pitch<<' '<<vm::yaw<<' '<<vm::roll;}
     {namespace pt=client_gui::particles;out<<' '<<pt::enabled<<' '<<pt::on_walk<<' '<<pt::on_players<<' '<<pt::on_idle<<' '<<pt::color_mode<<' '<<pt::shape<<' '<<pt::rate<<' '<<pt::size<<' '<<pt::lifetime<<' '<<pt::gravity<<' '<<pt::glow;}
     {namespace fl=client_gui::fastloot;out<<' '<<fl::enabled<<' '<<fl::rate<<' '<<fl::hold_shift<<' '<<fl::all_slots<<' '<<fl::activation;}
+    out<<' '<<client_gui::autoarmor::enabled<<' '<<client_gui::fastloot::instant<<' '<<client_gui::fastshoot::burst;
     out<<' '<<client_gui::timer::enabled<<' '<<client_gui::timer::multiplier;
     out<<' '<<client_gui::ambience::enabled<<' '<<client_gui::ambience::preset<<' '<<client_gui::ambience::brightness<<' '<<client_gui::ambience::rotation<<' '<<client_gui::ambience::time_preset<<' '<<client_gui::fov::enabled<<' '<<client_gui::fov::degrees<<' '<<client_gui::movement_assist::auto_sprint<<' '<<client_gui::saturation::enabled<<' '<<client_gui::saturation::strength<<' '<<client_gui::aspect::enabled<<' '<<client_gui::aspect::ratio;
     for(float value:esp_color)out<<' '<<value;

@@ -10,7 +10,15 @@
 namespace {
 std::atomic<unsigned> calls{0},bad_arguments{0};
 uintptr_t expected_method{};size_t yaw_offset{},pitch_offset{};
+bool constructor_mode=false;
+bool profile_mode=false;
+unsigned profile_slots=35;
 void callback(uintptr_t method,const uintptr_t* stack) noexcept {
+    if(profile_mode){if(method!=expected_method||!stack[profile_slots]||(profile_slots==35?(stack[33]!=11||!stack[32]||!stack[31]):(static_cast<uint32_t>(stack[36])!=1234||stack[34]!=11||!stack[1]))){++bad_arguments;return;}++calls;return;}
+    if(constructor_mode){
+        if(method!=expected_method||!stack[17]||stack[15]!=11||stack[13]!=22){++bad_arguments;return;}
+        float yaw=42,pitch=-13;std::memcpy(const_cast<uintptr_t*>(stack)+6,&yaw,4);std::memcpy(const_cast<uintptr_t*>(stack)+5,&pitch,4);++calls;return;
+    }
     if(method!=expected_method||!stack[3]||!stack[2]||!stack[1]){++bad_arguments;return;}
     float yaw=42,pitch=-13;std::memcpy(reinterpret_cast<void*>(stack[3]+yaw_offset),&yaw,4);std::memcpy(reinterpret_cast<void*>(stack[3]+pitch_offset),&pitch,4);++calls;
 }
@@ -64,8 +72,43 @@ int wmain(int argc,wchar_t** argv){
         InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_i2i_entry")),reinterpret_cast<void*>(original_i2i));
         *reinterpret_cast<unsigned*>(method+flags_offset)=old_flags;installed=false;
         auto unhooked=env->GetStaticMethodID(fixture,"unhooked","()Z");require(env->CallStaticBooleanMethod(fixture,unhooked)==JNI_TRUE&&!env->ExceptionCheck(),"Unhook did not restore original fields");
+        auto constructed=env->FindClass("SilentFixture$Constructed");
+        auto constructor=env->GetMethodID(constructed,"<init>","(JJJJJFFIFD)V");require(constructor&&!env->ExceptionCheck(),"Constructor lookup failed");
+        method=*reinterpret_cast<uintptr_t*>(constructor);expected_method=method;constructor_mode=true;calls.store(0);
+        require(read_pointer("_code")==0,"Constructor already compiled");old_flags=*reinterpret_cast<unsigned*>(method+flags_offset);
+        InterlockedOr(reinterpret_cast<volatile LONG*>(method+flags_offset),0x1700);
+        original_i2i=read_pointer("_i2i_entry");original_from=read_pointer("_from_interpreted_entry");require(original_i2i==original_from,"Constructor entry already compiled");
+        auto constructor_thunk=client_gui::aim::silent::interpreter_thunk(reinterpret_cast<void*>(&callback),reinterpret_cast<void*>(original_i2i));require(constructor_thunk!=nullptr,"Constructor thunk failed");
+        InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_i2i_entry")),constructor_thunk);
+        InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_from_interpreted_entry")),constructor_thunk);installed=true;
+        auto constructor_run=env->GetStaticMethodID(fixture,"runConstructor","(I)Z");
+        require(env->CallStaticBooleanMethod(fixture,constructor_run,100000)==JNI_TRUE&&!env->ExceptionCheck()&&calls.load()==100000&&!bad_arguments.load(),"Constructor angles, long/double slots, camera or other arguments corrupted");
+        require(read_pointer("_code")==0,"Constructor compilation guard failed");
+        InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_from_interpreted_entry")),reinterpret_cast<void*>(original_from));
+        InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_i2i_entry")),reinterpret_cast<void*>(original_i2i));*reinterpret_cast<unsigned*>(method+flags_offset)=old_flags;installed=false;
+        auto constructor_unhooked=env->GetStaticMethodID(fixture,"constructorUnhooked","()Z");require(env->CallStaticBooleanMethod(fixture,constructor_unhooked)==JNI_TRUE&&!env->ExceptionCheck(),"Constructor restoration failed");
+        auto profile_class=env->FindClass("SilentFixture$Profile");
+        auto profile_constructor=env->GetMethodID(profile_class,"<init>","(JLjava/lang/String;Ljava/lang/String;Ljava/lang/Object;JIJJZFLjava/lang/Object;FFFFFFFFFFIIIFFFFJ)V");require(profile_constructor&&!env->ExceptionCheck(),"Profile constructor lookup failed");
+        method=*reinterpret_cast<uintptr_t*>(profile_constructor);expected_method=method;profile_mode=true;calls.store(0);
+        require(read_pointer("_code")==0,"Profile constructor already compiled");old_flags=*reinterpret_cast<unsigned*>(method+flags_offset);InterlockedOr(reinterpret_cast<volatile LONG*>(method+flags_offset),0x1700);
+        original_i2i=read_pointer("_i2i_entry");original_from=read_pointer("_from_interpreted_entry");require(original_i2i==original_from,"Profile entry already compiled");
+        auto profile_thunk=client_gui::aim::silent::interpreter_thunk(reinterpret_cast<void*>(&callback),reinterpret_cast<void*>(original_i2i));require(profile_thunk!=nullptr,"Profile thunk failed");
+        InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_i2i_entry")),profile_thunk);InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_from_interpreted_entry")),profile_thunk);installed=true;
+        auto profile_run=env->GetStaticMethodID(fixture,"runProfiles","(I)Z");require(env->CallStaticBooleanMethod(fixture,profile_run,100000)==JNI_TRUE&&!env->ExceptionCheck()&&calls.load()==100000&&!bad_arguments.load(),"35-slot profile receiver or mixed arguments incorrect");
+        InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_from_interpreted_entry")),reinterpret_cast<void*>(original_from));InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_i2i_entry")),reinterpret_cast<void*>(original_i2i));*reinterpret_cast<unsigned*>(method+flags_offset)=old_flags;installed=false;
+        auto incoming=env->GetMethodID(profile_class,"<init>","(IJLjava/lang/String;Ljava/lang/String;Ljava/lang/Object;JIJJZFLjava/lang/Object;FFFFFFFFFFIIIFFFFJLjava/lang/Object;)V");require(incoming&&!env->ExceptionCheck(),"Incoming profile constructor lookup failed");
+        method=*reinterpret_cast<uintptr_t*>(incoming);expected_method=method;profile_slots=37;calls.store(0);require(read_pointer("_code")==0,"Incoming profile constructor compiled before hook");
+        old_flags=*reinterpret_cast<unsigned*>(method+flags_offset);InterlockedOr(reinterpret_cast<volatile LONG*>(method+flags_offset),0x1700);original_i2i=read_pointer("_i2i_entry");original_from=read_pointer("_from_interpreted_entry");
+        auto incoming_thunk=client_gui::aim::silent::interpreter_thunk(reinterpret_cast<void*>(&callback),reinterpret_cast<void*>(original_i2i));require(incoming_thunk!=nullptr,"Incoming profile thunk failed");
+        InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_i2i_entry")),incoming_thunk);InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_from_interpreted_entry")),incoming_thunk);installed=true;
+        auto incoming_run=env->GetStaticMethodID(fixture,"runIncomingProfiles","(I)Z");auto incoming_result=env->CallStaticBooleanMethod(fixture,incoming_run,100000);
+        if(incoming_result!=JNI_TRUE||env->ExceptionCheck()||calls.load()!=100000||bad_arguments.load()){std::cerr<<"incoming result="<<int(incoming_result)<<" calls="<<calls.load()<<" bad="<<bad_arguments.load()<<"\n";if(env->ExceptionCheck())env->ExceptionDescribe();throw std::runtime_error("37-slot incoming profile arguments incorrect");}
+        InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_from_interpreted_entry")),reinterpret_cast<void*>(original_from));InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_i2i_entry")),reinterpret_cast<void*>(original_i2i));*reinterpret_cast<unsigned*>(method+flags_offset)=old_flags;installed=false;
         vm->DestroyJavaVM();vm=nullptr;VirtualFree(thunk,0,MEM_RELEASE);thunk=nullptr;
-        std::cout<<"PASS: 100000 real Java serialization calls, GC, compiler guards, redirected packet angles, unchanged camera and unhook restoration\n";return 0;
+        VirtualFree(incoming_thunk,0,MEM_RELEASE);
+        VirtualFree(profile_thunk,0,MEM_RELEASE);
+        VirtualFree(constructor_thunk,0,MEM_RELEASE);
+        std::cout<<"PASS: 100000 serializer and 100000 constructor calls, GC, compiler guards, mixed long/float/double slots, unchanged camera and unhook restoration\n";return 0;
     }catch(const std::exception& error){
         if(installed){InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_from_interpreted_entry")),reinterpret_cast<void*>(original_from));InterlockedExchangePointer(reinterpret_cast<void* volatile*>(method+offsets.at("_i2i_entry")),reinterpret_cast<void*>(original_i2i));*reinterpret_cast<unsigned*>(method+flags_offset)=old_flags;}
         if(vm)vm->DestroyJavaVM();if(thunk)VirtualFree(thunk,0,MEM_RELEASE);std::cerr<<error.what()<<'\n';return 1;

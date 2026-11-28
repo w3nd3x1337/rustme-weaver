@@ -33,6 +33,8 @@
 #include "client/render/responsive.hpp"
 #include "client/modules/combat/aimbot.hpp"
 #include "client/modules/combat/silent_state.hpp"
+#include "client/modules/misc/autoarmor.hpp"
+#include "client/modules/combat/fastshoot.hpp"
 #include "client/modules/combat/multipoint.hpp"
 #include "client/modules/display/hud.hpp"
 #include "client/modules/movement/screenwalk.hpp"
@@ -77,6 +79,9 @@ int verify_aim_quality() {
         auto bound=bound_input({1000000,-1000000,1},.15);
         require(bound.dx==300&&bound.dy==-133,"Input bounds failed");
         require(points(.6,1.8,.6,0,true).size()==15&&points(.6,1.8,.6,0,false).size()==1,"Multipoint geometry failed");
+        require(probes(.6,1.8,.6,0,true,false).size()==15&&probes(.6,1.8,.6,0,false,true).size()==1,"Silent fallback altered ordinary or disabled multipoints");
+        auto fallback_probes=probes(.6,1.8,.6,0,true,true);
+        require(fallback_probes.size()==17&&fallback_probes.front().local.index==0&&fallback_probes[15].part==1&&fallback_probes[16].part==2&&fallback_probes[15].local.index>=100,"Silent backup zones or primary ordering failed");
         std::array<double,16> projection{1,0,0,0,0,1,0,0,0,0,-1.002,-1,0,0,-.2002,0};
         Point point{0,0,-10};std::array<int,4> viewport{0,0,512,512};auto pixel=project_point(projection,point,viewport);
         require(pixel.valid&&depth_visible(projection,point,float(pixel.depth),viewport)&&!depth_visible(projection,point,.5f,viewport),"Depth occlusion test failed");
@@ -84,9 +89,10 @@ int verify_aim_quality() {
         prediction::Ballistics bullet{true,true,25,0,0,100};
         auto smart=prediction::calculate({0,0,100},{4,0,0},true,0,0,bullet);
         auto aged=prediction::calculate({0,0,100},{4,0,0},true,0,0,bullet,.05);
-        require(smart.status==prediction::Status::Smart&&smart.offset.x>1.19&&smart.offset.x<1.21&&aged.offset.x>smart.offset.x+.19,"RTT or snapshot-age prediction failed");
+        require(smart.status==prediction::Status::Smart&&smart.offset.x>.99&&smart.offset.x<1.01&&aged.offset.x>smart.offset.x+.19,"one-way RTT or snapshot-age prediction failed");
         require(!should_run(true,true,true,true,true)&&!should_run(true,false,false,true,true)&&should_run(true,false,true,false,true,true),"Activation guards failed");
-        std::cout<<"PASS: aim priorities, primary zones before multipoints, depth visibility, input bounds, interception, full RTT, snapshot age and activation guards (no input sent)"<<std::endl;
+        require(activation_held(false,true,true)&&activation_held(true,false,true)&&!activation_held(false,true,false)&&!activation_held(false,false,true),"Silent held-fire activation or ordinary AimBot activation changed");
+        std::cout<<"PASS: aim priorities, primary zones before multipoints, depth visibility, input bounds, interception, half RTT, snapshot age and activation guards (no input sent)"<<std::endl;
         return 0;
     }catch(const std::exception& error){std::cerr<<error.what()<<std::endl;return 3;}
 }
@@ -354,14 +360,20 @@ int main(int argc,char** argv) {
              {
               using namespace client_gui::detail;
               auto previousFile=config_file;int previousPriority=aim_priority;bool previousMultipoints=aim_multipoints,previousSilent=client_gui::aim::silent::enabled;float previousBlur=menu_blur;
+              auto* armor=weaver::modules::find("AutoArmor");require(armor,"AutoArmor was not registered");
+              auto previousArmor=client_gui::autoarmor::enabled,previousInstant=client_gui::fastloot::instant;int previousBurst=client_gui::fastshoot::burst;
+              armor->setEnabled(true);client_gui::fastloot::instant=true;client_gui::fastshoot::burst=5;
               auto testFile=std::filesystem::temp_directory_path()/("weaver-aim-config-"+std::to_string(GetCurrentProcessId())+".cfg");config_file=testFile;
               aim_priority=2;aim_multipoints=false;menu_blur=.83f;client_gui::aim::silent::enabled=true;save_config();
               aim_priority=0;aim_multipoints=true;menu_blur=0;client_gui::aim::silent::enabled=false;load_config();
               require(aim_priority==2&&!aim_multipoints&&std::abs(menu_blur-.83f)<.001f&&client_gui::aim::silent::enabled,"Aim, Silent or blur configuration did not persist");
+              client_gui::autoarmor::enabled=false;client_gui::fastloot::instant=false;client_gui::fastshoot::burst=1;load_config();
+              require(client_gui::autoarmor::enabled&&client_gui::fastloot::instant&&client_gui::fastshoot::burst==5,"AutoArmor, instant loot or burst configuration did not persist");
               client_gui::aim::silent::set_enabled(false);save_config();
               client_gui::aim::silent::set_enabled(true);load_config();
               require(!client_gui::aim::silent::enabled,"Disabled Silent configuration did not persist");
               aim_priority=previousPriority;aim_multipoints=previousMultipoints;menu_blur=previousBlur;client_gui::aim::silent::enabled=previousSilent;config_file=previousFile;
+              client_gui::autoarmor::enabled=previousArmor;client_gui::fastloot::instant=previousInstant;client_gui::fastshoot::burst=previousBurst;
               std::error_code cleanupError;std::filesystem::remove(testFile,cleanupError);
               std::cout<<"PASS: aim priority, multipoint and blur config round trip"<<std::endl;
              }
@@ -454,6 +466,7 @@ int main(int argc,char** argv) {
             timer->setKey('G');timer->setEnabled(true);client_gui::timer::multiplier=1.14f;
             loot->setKey('B');loot->setEnabled(true);client_gui::fastloot::rate=37;
             client_gui::fastloot::all_slots=false;client_gui::fastloot::activation=1;client_gui::fastloot::hold_shift=false;
+            aim_predict=false;aim_predict_mode=1;aim_predict_ms=87;
             client_gui::ambience::enabled=true;client_gui::ambience::preset=2;client_gui::ambience::brightness=.7f;client_gui::ambience::rotation=45;client_gui::fov::enabled=true;client_gui::fov::degrees=110;client_gui::movement_assist::auto_sprint=true;
             client_gui::saturation::enabled=true;client_gui::saturation::strength=.6f;client_gui::aspect::enabled=true;client_gui::aspect::ratio=1.6f;
             const char* extra_names[]{"Ambience","AutoSprint","Saturation","AspectRatio"};
@@ -469,6 +482,7 @@ int main(int argc,char** argv) {
             for(int i=0;i<4;++i)module_keys[20+i]=0;
             client_gui::friends::names.clear();
             esp_corners=false;load_config();weaver_ui::initialize();
+            require(!aim_predict&&aim_predict_mode==1&&aim_predict_ms==87,"Prediction V2 preferences were overwritten by migration");
             require(esp_corners,"Corners config persistence failed");
             require(client_gui::friends::contains("TEAMMATE"),"Friend persistence failed");
             require(camera->key()=='V'&&std::abs(client_gui::freecam::speed-17.5f)<.001&&!camera->enabled(),"FreeCum persistence/startup reset failed");

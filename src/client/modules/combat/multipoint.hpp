@@ -21,6 +21,14 @@ inline std::vector<Point> points(double width,double height,double depth,int par
     for(Point p:std::array<Point,6>{{{-rx,center,0},{rx,center,0},{0,center-ry,0},{0,center+ry,0},{0,center,-rz},{0,center,rz}}}){p.index=static_cast<unsigned>(out.size());out.push_back(p);}
     return out;
 }
+struct Probe {Point local;int part;};
+inline std::vector<Probe> probes(double width,double height,double depth,int part,bool multipoints,bool silent){
+    std::vector<Probe> result;for(auto point:points(width,height,depth,part,multipoints))result.push_back({point,part});
+    if(silent&&multipoints)for(int other=0;other<3;++other)if(other!=part){
+        auto fallback=points(width,height,depth,other,false);if(!fallback.empty()){fallback[0].index=100+unsigned(other);result.push_back({fallback[0],other});}
+    }
+    return result;
+}
 inline Point front_surface(const std::array<double,16>& model,Point local,double width,double height,double depth,int part) {
     auto center=points(width,height,depth,part,false);
     if(center.empty())return transform(model,local);

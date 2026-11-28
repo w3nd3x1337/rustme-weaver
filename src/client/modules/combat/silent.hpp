@@ -11,6 +11,12 @@
 namespace client_gui::aim::silent {
 struct Angles { float yaw{}, pitch{}; };
 struct Solution { std::uintptr_t target{}; Angles angles; };
+inline std::optional<Angles> preserve_winding(Angles desired,Angles original){
+    if(!std::isfinite(desired.yaw)||!std::isfinite(desired.pitch)||std::abs(desired.pitch)>90||!std::isfinite(original.yaw)||!std::isfinite(original.pitch)||std::abs(original.pitch)>90)return std::nullopt;
+    double yaw=double(original.yaw)+std::remainder(double(desired.yaw)-original.yaw,360.);
+    if(!std::isfinite(yaw))return std::nullopt;
+    return Angles{static_cast<float>(yaw),desired.pitch};
+}
 
 // View coordinates include the camera translation. Only its rotation is inverted
 // here: the input is a direction from the camera to the predicted aim point.
@@ -36,8 +42,10 @@ inline std::optional<Solution> solve(const std::vector<Candidate>& candidates,
         return std::isfinite(c.x+c.lead_x)&&std::isfinite(c.y+c.lead_y)&&std::isfinite(c.z+c.lead_z)&&c.z+c.lead_z<-.001;
     };
     const bool has_primary=std::any_of(candidates.begin(),candidates.end(),[&](const auto& c){return !c.point&&eligible(c);});
+    const bool has_selected_zone=std::any_of(candidates.begin(),candidates.end(),[&](const auto& c){return c.point<100&&eligible(c);});
     for (const auto& candidate : candidates) {
         if(!eligible(candidate))continue;
+        if(candidate.point>=100&&has_selected_zone)continue;
         if(candidate.point&&(has_primary||std::any_of(candidates.begin(),candidates.end(),[&](const auto& c){return c.id==candidate.id&&!c.point&&c.visible&&std::isfinite(c.x)&&std::isfinite(c.y)&&std::isfinite(c.z)&&c.z<-.001;})))continue;
         if (!candidate.id || !candidate.visible || !std::isfinite(candidate.x) ||
             !std::isfinite(candidate.y) || !std::isfinite(candidate.z) || candidate.z >= -.001)
@@ -69,6 +77,25 @@ inline std::optional<Solution> solve(const std::vector<Candidate>& candidates,
     return Solution{selected->id,{static_cast<float>(std::remainder(yaw,360.)),
                                  static_cast<float>(pitch)}};
 }
+
+class BurstTarget {
+    std::uintptr_t target_{};
+public:
+    void reset(){target_=0;}
+    std::uintptr_t target() const{return target_;}
+    std::optional<Solution> step(const std::vector<Candidate>& candidates,const std::array<double,16>& view,int axis,float fov,Priority priority,bool firing){
+        if(!firing)reset();
+        if(firing&&target_){
+            std::vector<Candidate> tracked;for(const auto& candidate:candidates)if(candidate.id==target_)tracked.push_back(candidate);
+            // FOV selects the initial target. During a burst, track that same
+            // visible target as recoil moves the camera; never freeze its angle.
+            if(auto solution=solve(tracked,view,axis,179.9f,priority))return solution;
+        }
+        auto solution=solve(candidates,view,axis,fov,priority);
+        if(firing&&solution)target_=solution->target;
+        return solution;
+    }
+};
 
 // Layout must come from the current schema. The caller must own a stable packet
 // at the serialization boundary; polling an object's address is not sufficient.

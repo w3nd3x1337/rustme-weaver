@@ -150,6 +150,7 @@ Address held_stack(Address mc,Address local,bool* from_local=nullptr){
  return shared?shared:own;
 }
 Address fire_profile();
+std::vector<Address> known_fire_profiles;
 std::string recoil_identity(Address object){using namespace layout22;require_type(object,session.fire_profile);auto uuid=ref(object,"weaponUuid");return java_string(ref(object,"weaponId"))+":"+(uuid?java_string(uuid):std::string{})+":"+std::to_string(value<uint64_t>(object,"revision"));}
 std::vector<Address> recoil_frames(Address list){
  using namespace layout22;if(!list)return {};
@@ -189,27 +190,26 @@ bool recoil_curves(Address profile,bool restore){
   }
   auto& patch=found->second;patch.owner=profile;patch.curve=curve;patch.list=target.list;patch.identity=identity;patch.seen=GetTickCount64();
   if(target.state.minimum!=0)patch.original.minimum=target.state.minimum;if(target.state.maximum!=0)patch.original.maximum=target.state.maximum;
-  float zero=0;if(!safe_copy(reinterpret_cast<void*>(address(target.frame,"min")),&zero,4)||!safe_copy(reinterpret_cast<void*>(address(target.frame,"max")),&zero,4))return false;
+  float zero=0;if((target.state.minimum!=0&&!safe_copy(reinterpret_cast<void*>(address(target.frame,"min")),&zero,4))||(target.state.maximum!=0&&!safe_copy(reinterpret_cast<void*>(address(target.frame,"max")),&zero,4)))return false;
  }
  client_gui::detail::recoil_curve_frames.store(static_cast<unsigned>(targets.size()));return true;
 }
-void recoil(bool restore){
- using namespace layout22;client_gui::detail::recoil_ready.store(false);
- client_gui::detail::recoil_curve_ready.store(false);client_gui::detail::recoil_curve_frames.store(0);
+void recoil(Address profile,bool restore){
+ using namespace layout22;
  struct Patch{Address object;std::array<float,6> original;ULONGLONG seen{};};static std::unordered_map<std::string,Patch> patches;
  const char* names[]{"hipPitchModifier","hipYawModifier","hipKick","adsPitchModifier","adsYawModifier","adsKick"};
  auto identity=recoil_identity;
- if(restore||!client_gui::detail::no_recoil_on){recoil_curves(0,true);for(auto& pair:patches)try{if(identity(pair.second.object)!=pair.first)continue;for(unsigned i=0;i<6;++i){Address target=address(pair.second.object,names[i]);if(read<float>(target)==0)safe_copy(reinterpret_cast<void*>(target),&pair.second.original[i],4);}}catch(...){}patches.clear();return;}
- Address profile=fire_profile();if(!profile)return;auto key=identity(profile);auto found=patches.find(key);
+ if(restore||!weapon_recoil_requested.load()){recoil_curves(0,true);for(auto& pair:patches)try{if(identity(pair.second.object)!=pair.first)continue;for(unsigned i=0;i<6;++i){Address target=address(pair.second.object,names[i]);if(read<float>(target)==0)safe_copy(reinterpret_cast<void*>(target),&pair.second.original[i],4);}}catch(...){}patches.clear();return;}
+ if(!profile)return;auto key=identity(profile);auto found=patches.find(key);
  if(found==patches.end()){
   if(patches.size()>=256){auto oldest=std::min_element(patches.begin(),patches.end(),[](const auto& a,const auto& b){return a.second.seen<b.second.seen;});
    try{if(identity(oldest->second.object)==oldest->first)for(unsigned i=0;i<6;++i){Address target=address(oldest->second.object,names[i]);if(read<float>(target)==0)safe_copy(reinterpret_cast<void*>(target),&oldest->second.original[i],4);}}catch(...){}patches.erase(oldest);
   }
   Patch patch{profile,{}};for(unsigned i=0;i<6;++i){patch.original[i]=value<float>(profile,names[i]);if(!std::isfinite(patch.original[i])||std::abs(patch.original[i])>1000)return;}found=patches.emplace(key,patch).first;
  }
- found->second.object=profile;found->second.seen=GetTickCount64();if(fire_profile()!=profile||identity(profile)!=key)return;
+ found->second.object=profile;found->second.seen=GetTickCount64();if(identity(profile)!=key)return;
  for(unsigned i=0;i<6;++i){float current=value<float>(profile,names[i]);if(!std::isfinite(current)||std::abs(current)>1000)return;if(current!=0)found->second.original[i]=current;}
- float zero=0;for(auto* name:names)if(!safe_copy(reinterpret_cast<void*>(address(profile,name)),&zero,4))return;
+ float zero=0;for(auto* name:names){Address target=address(profile,name);if(read<float>(target)!=0&&!safe_copy(reinterpret_cast<void*>(target),&zero,4))return;}
  bool curves=recoil_curves(profile,false);client_gui::detail::recoil_curve_ready.store(curves);client_gui::detail::recoil_ready.store(curves);
 }
 template<class Visit>void walk(Address root,Address world,Address mc,Visit visit,unsigned limit=768,unsigned max_depth=10){
@@ -227,9 +227,10 @@ template<class Visit>void walk(Address root,Address world,Address mc,Visit visit
   }catch(...){}
  }
 }
-template<class Match>Address heap_fire_profile(const std::string& identity,Match matches){
- struct State{std::string identity;Address type{},cursor=0x10000;DWORD pid{};ULONGLONG next{};std::vector<Address> candidates;std::vector<unsigned char> block;};
- static State scan;
+struct ProfileScan {std::string identity;Address type{},cursor=0x10000;DWORD pid{};ULONGLONG next{};std::vector<Address> candidates;std::vector<unsigned char> block;};
+ProfileScan profile_scan;
+template<class Match>Address heap_fire_profile(const std::string& identity,Match matches,bool unique_identity=false){
+ auto& scan=profile_scan;
  if(scan.type!=session.fire_profile||scan.pid!=session.pid){scan={};scan.type=session.fire_profile;scan.pid=session.pid;scan.cursor=0x10000;scan.block.resize(1024*1024);}
  auto valid=[&](Address object){
   require_type(object,session.fire_profile);
@@ -255,34 +256,53 @@ template<class Match>Address heap_fire_profile(const std::string& identity,Match
    if(region.State!=MEM_COMMIT||region.Type!=MEM_PRIVATE||region.Protect&PAGE_GUARD||(protection!=PAGE_READWRITE&&protection!=PAGE_WRITECOPY)){scan.cursor=std::min(end,limit);continue;}
    size_t amount=static_cast<size_t>(std::min<Address>({end-scan.cursor,scan.block.size(),limit-scan.cursor}));
    if(!amount){scan.cursor=limit;continue;}
-   if(safe_copy(scan.block.data(),reinterpret_cast<void*>(scan.cursor),amount))for(size_t pos=0;pos+4<=amount;pos+=8){
-    uint32_t word{};std::memcpy(&word,scan.block.data()+pos,4);if(word!=marker)continue;Address candidate=scan.cursor+pos-8;
+   if(safe_copy(scan.block.data(),reinterpret_cast<void*>(scan.cursor),amount))for(size_t pos=0;pos+4<=amount;){
+    auto* hit=static_cast<const unsigned char*>(std::memchr(scan.block.data()+pos,marker&255,amount-pos));if(!hit)break;
+    auto at=static_cast<size_t>(hit-scan.block.data());pos=at+1;if((scan.cursor+at)%8||at<8||at+4>amount)continue;
+    uint32_t word{};std::memcpy(&word,hit,4);if(word!=marker)continue;Address candidate=scan.cursor+at-8;
     try{if(valid(candidate)&&std::find(scan.candidates.begin(),scan.candidates.end(),candidate)==scan.candidates.end()){if(scan.candidates.size()>=512)scan.candidates.erase(scan.candidates.begin());scan.candidates.push_back(candidate);}}catch(...){}
    }
    scan.cursor+=amount;budget=budget>amount?budget-amount:0;
   }
  }
- Address best{};uint64_t revision{};
- for(auto it=scan.candidates.begin();it!=scan.candidates.end();){try{if(!valid(*it)){it=scan.candidates.erase(it);continue;}if(matches(*it)){auto current=layout22::value<uint64_t>(*it,"revision");if(!best||current>revision){best=*it;revision=current;}}}catch(...){it=scan.candidates.erase(it);continue;}++it;}
- return best;
+ Address best{};uint64_t revision{};std::unordered_set<std::string> identities;
+ known_fire_profiles.clear();weapon_profile_scan_cursor.store(scan.cursor);
+ for(auto it=scan.candidates.begin();it!=scan.candidates.end();){try{if(!valid(*it)){it=scan.candidates.erase(it);continue;}known_fire_profiles.push_back(*it);if(matches(*it)){if(unique_identity)identities.insert(recoil_identity(*it));auto current=layout22::value<uint64_t>(*it,"revision");if(!best||current>revision){best=*it;revision=current;}}}catch(...){it=scan.candidates.erase(it);continue;}++it;}
+ weapon_profile_count.store(static_cast<unsigned>(known_fire_profiles.size()));return unique_identity&&identities.size()!=1?Address{}:best;
 }
 Address fire_profile(){
  static std::mutex profile_mutex;std::lock_guard<std::mutex> profile_lock(profile_mutex);
+ // Discovery is independent from held-item NBT and the last shot revision.
+ // New weapon profiles can arrive before either source becomes available.
+ for(auto& event:client_gui::aim::silent::received_profiles){Address object=event.load(std::memory_order_acquire);if(!object)continue;
+  try{require_type(object,session.fire_profile);auto speed=layout22::value<float>(object,"bulletSpeed");if(!std::isfinite(speed)||speed<=.001||speed>=10000)continue;
+   if(std::find(profile_scan.candidates.begin(),profile_scan.candidates.end(),object)==profile_scan.candidates.end()){if(profile_scan.candidates.size()>=512)profile_scan.candidates.erase(profile_scan.candidates.begin());profile_scan.candidates.push_back(object);}
+  }catch(...){}
+ }
+ if(weapon_recoil_requested.load()&&fire_heap_signature)heap_fire_profile("recoil-discovery",[](Address){return false;});
  Address mc=minecraft(),local=path(mc,"autoLocalPath"),world=path(local,"autoWorldPath"),stack=0;std::string held;std::unordered_set<std::string> identities;bool from_local=false;
  try{stack=held_stack(mc,local,&from_local);held=item(stack,from_local);
   Address map=path(stack,!from_local||paths["autoLocalItemMapPath"].empty()?"autoItemMapPath":"autoLocalItemMapPath"),values=layout22::ref(map,"value");unsigned count=read<unsigned>(values+12);if(count<=8192)for(unsigned i=0;i<count;++i){Address tag=oop(values+16+i*4);if(!tag)continue;try{auto text=java_string(path(tag,!from_local||paths["autoLocalItemTagStringPath"].empty()?"autoItemTagStringPath":"autoLocalItemTagStringPath"));if(text.size()==36&&text[8]=='-'&&text[13]=='-'&&text[18]=='-'&&text[23]=='-'&&std::all_of(text.begin(),text.end(),[](unsigned char c){return c=='-'||std::isxdigit(c);})){std::transform(text.begin(),text.end(),text.begin(),[](unsigned char c){return char(std::tolower(c));});identities.insert(text);}}catch(...){}}
  }catch(...){}
- if(held.empty()||held=="rock"||held=="torch"||held=="sleeping_bag")return 0;
- auto matches=[&](Address profile){require_type(profile,session.fire_profile);if(java_string(layout22::ref(profile,"weaponId"))!=held)return false;if(identities.empty())return true;Address uuid=layout22::ref(profile,"weaponUuid");if(!uuid)return false;auto id=java_string(uuid);std::transform(id.begin(),id.end(),id.begin(),[](unsigned char c){return char(std::tolower(c));});return identities.count(id)!=0;};
+ namespace shot=client_gui::aim::silent;
+ auto shot_tick=shot::weapon_revision_tick.load(std::memory_order_acquire);
+ bool shot_known=shot_tick&&(held.empty()||GetTickCount64()-shot_tick<250)&&identities.empty();
+ auto shot_revision=shot::weapon_revision.load(std::memory_order_relaxed),shot_stream=shot::weapon_stream.load(std::memory_order_relaxed);
+ if((held.empty()&&identities.empty()&&!shot_known)||held=="rock"||held=="torch"||held=="sleeping_bag")return 0;
+ auto matches=[&](Address profile){require_type(profile,session.fire_profile);if(shot_known&&layout22::value<uint64_t>(profile,"revision")!=shot_revision)return false;if(!held.empty()&&java_string(layout22::ref(profile,"weaponId"))!=held)return false;if(identities.empty())return true;Address uuid=layout22::ref(profile,"weaponUuid");if(!uuid)return false;auto id=java_string(uuid);std::transform(id.begin(),id.end(),id.begin(),[](unsigned char c){return char(std::tolower(c));});return identities.count(id)!=0;};
  auto validate=[&](Address profile){return profile&&matches(profile)?profile:Address{};};
  try{if(!paths["autoFireMinecraftPath"].empty())if(Address profile=validate(path(mc,"autoFireMinecraftPath")))return profile;}catch(...){}
  try{if(session.fire_holder){Address profile=paths["autoFirePath"].empty()?(layout22::fire_field.empty()?0:oop(mirror(session.fire_holder)+layout22::offset(session.fire_holder,layout22::fire_field.c_str()))):path(mirror(session.fire_holder),"autoFirePath");if(profile)if(Address matched=validate(profile))return matched;}}catch(...){}
  if(!session.fire_profile||fire_roots.empty()&&!fire_heap_signature)return 0;
  static Address cached{};static std::string previous;static ULONGLONG next{};
- std::vector<std::string> sorted(identities.begin(),identities.end());std::sort(sorted.begin(),sorted.end());std::string identity_key=held;for(const auto& id:sorted)identity_key+=':'+id;
- auto heap=[&](){return fire_heap_signature?heap_fire_profile(identity_key,matches):Address{};};
- if(previous==identity_key&&GetTickCount64()<next){if(cached){try{if(matches(cached)){if(Address newer=heap())if(layout22::value<uint64_t>(newer,"revision")>layout22::value<uint64_t>(cached,"revision"))cached=newer;return cached;}}catch(...){}}else return heap();}
+ std::vector<std::string> sorted(identities.begin(),identities.end());std::sort(sorted.begin(),sorted.end());std::string identity_key=shot_known?"shot:"+std::to_string(shot_stream)+":"+std::to_string(shot_revision):held;identity_key+=':'+held;for(const auto& id:sorted)identity_key+=':'+id;
+ auto heap=[&](){return fire_heap_signature?heap_fire_profile(identity_key,matches,held.empty()&&identities.empty()):Address{};};
+ if(previous==identity_key&&GetTickCount64()<next){if(cached){try{if(matches(cached))return cached;}catch(...){}}else return heap();}
  previous=identity_key;cached=0;std::unordered_set<Address> candidates;
+ // The verified heap signature already supplies bounded discovery and cached
+ // candidates. Walking thousands of unrelated objects here stalls the worker
+ // and delays applying recoil to profiles received during a weapon switch.
+ if(fire_heap_signature){cached=heap();next=GetTickCount64()+1000;return cached;}
  auto visit=[&](Address object){if(klass(object)==session.fire_profile){try{if(matches(object))candidates.insert(object);}catch(...){}return false;}return true;};
  walk(local,world,mc,visit,1500,8);walk(mc,world,mc,visit,2500,8);
  for(auto entry:fire_roots){try{Address object=oop(mirror(entry.type)+entry.offset);walk(object,world,mc,visit,256,5);}catch(...){}}
@@ -348,7 +368,7 @@ std::shared_ptr<const Frame> sample(){
  auto players=read_list(oop(world+players_offset));if(std::find(players.begin(),players.end(),local)==players.end())throw std::runtime_error("semantic local missing from world");frame->total=(unsigned)players.size();
  for(Address player:players){if(!player||player==local)continue;try{if(!is_entity(player)||path(player,"autoWorldPath")!=world)throw std::runtime_error("semantic entity world mismatch");auto b=bounds(player);Entity entity{player,{b[0],b[1],b[2]},{b[3],b[4],b[5]}};try{entity.name=java_string(ref(path(player,"autoNamePath"),"name"));}catch(...){}try{entity.item=item(path(player,"autoHeldItemPath"));}catch(...){}frame->entities.push_back(std::move(entity));}catch(...){++frame->failed;}}
  auto ping=latency::current();if(ping.valid){frame->hud.ping_ms=ping.milliseconds;frame->ballistics.ping_valid=true;frame->ballistics.ping_ms=ping.milliseconds;frame->ballistics.measured_ping=true;}
- try{if(Address profile=fire_profile()){auto& b=frame->ballistics;b.speed_per_tick=value<float>(profile,"bulletSpeed");b.gravity_per_tick=value<float>(profile,"bulletGravity");b.friction=value<float>(profile,"bulletFriction");b.valid=std::isfinite(b.speed_per_tick)&&b.speed_per_tick>.001&&b.speed_per_tick<10000&&std::isfinite(b.gravity_per_tick)&&std::isfinite(b.friction)&&b.friction>=0&&b.friction<1;}}catch(...){}
+ try{if(Address profile=fire_profile()){frame->weapon_profile=profile;auto& b=frame->ballistics;b.speed_per_tick=value<float>(profile,"bulletSpeed");b.gravity_per_tick=value<float>(profile,"bulletGravity");b.friction=value<float>(profile,"bulletFriction");b.max_distance=value<float>(profile,"maxDistance");b.valid=std::isfinite(b.speed_per_tick)&&b.speed_per_tick>.001&&b.speed_per_tick<10000&&std::isfinite(b.gravity_per_tick)&&std::isfinite(b.friction)&&b.friction>=0&&b.friction<1&&std::isfinite(b.max_distance)&&b.max_distance>0;}}catch(...){}
  try{world_markers(mc,world,local,*frame);}catch(...){}
  try{skin_materials(*frame);}catch(...){frame->skin_weapon.clear();frame->skin_textures.clear();}
  camera(*frame);if(path(mc,"autoLocalPath")!=local||path(local,"autoWorldPath")!=world)throw std::runtime_error("semantic world changed during sample");return frame;
@@ -403,18 +423,20 @@ void perspective_toggle(bool restore){
   if(safe_copy(reinterpret_cast<void*>(target),&next,sizeof(next)))p::sent.fetch_add(unsigned(next-raw));
  }catch(...){p::ready.store(false);}
 }
-void fast_shoot(bool restore){
+void fast_shoot(Address current,bool restore){
  namespace f=client_gui::fastshoot;using namespace layout22;
- struct Patch{Address object{};uint64_t revision{};std::array<int64_t,2> original{},written{};};static Patch patch;
- const char* names[]{"rpmMicros","burstBpmMicros"};f::active.store(false);
- auto release=[&]{if(patch.object)try{require_type(patch.object,session.fire_profile);if(value<uint64_t>(patch.object,"revision")==patch.revision)for(unsigned i=0;i<2;++i){Address target=address(patch.object,names[i]);if(read<int64_t>(target)==patch.written[i])safe_copy(reinterpret_cast<void*>(target),&patch.original[i],8);}}catch(...){}patch={};};
- if(restore||!f::enabled){release();return;}
- try{Address current=fire_profile();if(!current){release();return;}auto revision=value<uint64_t>(current,"revision");if(patch.object!=current||patch.revision!=revision){release();patch.object=current;patch.revision=revision;for(unsigned i=0;i<2;++i)patch.original[i]=patch.written[i]=value<int64_t>(current,names[i]);}
-  for(unsigned i=0;i<2;++i){auto next=patch.original[i]>0?f::scaled_rate(patch.original[i],f::multiplier):0;if(next<0||value<int64_t>(current,names[i])!=patch.written[i]){release();return;}if(!safe_copy(reinterpret_cast<void*>(address(current,names[i])),&next,8)){release();return;}patch.written[i]=next;}
-  f::original_rate.store(patch.original[0]);f::local_rate.store(patch.written[0]);f::active.store(patch.original[0]>0);
- }catch(...){release();}
+ // The server rejected client-only cadence/burst edits. Observe the nominal
+ // profile without changing it; disabling the old backend prevents ghost shots.
+ f::enabled.store(false);f::active.store(false);weapon_fast_requested.store(false);
+ if(restore){f::original_rate.store(0);f::local_rate.store(0);return;}
+ try{if(current){require_type(current,session.fire_profile);auto rate=value<int64_t>(current,"rpmMicros");f::original_rate.store(rate);f::local_rate.store(rate);}}catch(...){}
 }
+
 void effects(bool restore){
+ if(restore)weapon_recoil_requested.store(false);
+ if(restore)weapon_fast_requested.store(false);
+ weapon_fast_multiplier.store(client_gui::fastshoot::multiplier);
+ weapon_fast_burst.store(client_gui::fastshoot::burst);
  namespace t=client_gui::timer;static Address owned{};static float original{},written{};t::active.store(false);
  auto release=[&]{if(owned){try{require_type(owned,session.timer);Address target=owned+timer_offset;if(read<float>(target)==written)safe_copy(reinterpret_cast<void*>(target),&original,4);}catch(...){}}owned=0;};
  try{if(restore||!t::enabled)release();else{Address mc=minecraft(),current=path(mc,"autoTimerPath");require_type(current,session.timer);float raw=read<float>(current+timer_offset);if(owned!=current){release();if(!std::isfinite(raw)||raw<40||raw>60)throw std::runtime_error("invalid semantic timer baseline");owned=current;original=written=raw;}if(raw!=written)release();else{float next=client_gui::timer::interval(original,t::multiplier);if(safe_copy(reinterpret_cast<void*>(current+timer_offset),&next,4)){written=next;t::active.store(true);}}}}catch(...){release();}
@@ -431,10 +453,21 @@ void effects(bool restore){
    }
   }
  }catch(...){cursor.reset();}
- try{recoil(restore);}catch(...){client_gui::detail::recoil_ready.store(false);}
- try{fast_shoot(restore);}catch(...){}
  auto_sprint(restore);
  perspective_toggle(restore);
  client_gui::ambience::time_ready.store(false);
+}
+void weapon_effects(Address profile,bool restore){
+ client_gui::detail::recoil_ready.store(false);client_gui::detail::recoil_curve_ready.store(false);client_gui::detail::recoil_curve_frames.store(0);
+ if(restore||!weapon_recoil_requested.load()){
+  try{recoil(0,true);}catch(...){}
+ }else{
+  auto profiles=known_fire_profiles;if(profile&&std::find(profiles.begin(),profiles.end(),profile)==profiles.end())profiles.push_back(profile);
+  for(Address candidate:profiles)try{recoil(candidate,false);}catch(...){}
+ }
+ if(!profile&&weapon_fast_requested.load()){
+  uint64_t latest=0;for(Address candidate:known_fire_profiles)try{auto revision=layout22::value<uint64_t>(candidate,"revision");if(!profile||revision>latest){profile=candidate;latest=revision;}}catch(...){}
+ }
+ try{fast_shoot(profile,restore);}catch(...){}
 }
 }

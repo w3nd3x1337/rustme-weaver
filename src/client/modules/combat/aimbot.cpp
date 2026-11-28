@@ -63,18 +63,35 @@ Motion Controller::step(const std::vector<Candidate>& candidates,float fov,float
  remainder_x_=x-motion.dx;remainder_y_=y-motion.dy;return motion;
 }
 bool should_run(bool enabled,bool menu,bool foreground,bool held,bool hidden_cursor,bool always){return enabled&&!menu&&foreground&&(held||always)&&hidden_cursor;}
+bool activation_held(bool aiming,bool firing,bool silent){return aiming||(silent&&firing);}
 Motion bound_input(Motion motion,double base_gain){if(!std::isfinite(base_gain)||base_gain<.0001)return {};long x=static_cast<long>(std::floor(45/base_gain)),y=static_cast<long>(std::floor(20/base_gain));motion.dx=std::clamp(motion.dx,-x,x);motion.dy=std::clamp(motion.dy,-y,y);return motion;}
 std::array<double,2> current_gain(){return {debug_gain_x.load(std::memory_order_relaxed),debug_gain_y.load(std::memory_order_relaxed)};}
-void update(const std::vector<Candidate>& candidates,int axis) {
+void update(const std::vector<Candidate>& candidates,int axis,bool visibility_available) {
  using namespace client_gui::detail;
  static Controller controller;
+ static silent::BurstTarget burst;
+ static uint64_t burst_epoch{};
  if(control.ready){auto center=silent::solve({Candidate{1,0,0,-1,true}},control_view,axis,12);if(center){silent::camera_angles.store(silent::pack(center->angles),std::memory_order_relaxed);silent::camera_tick.store(GetTickCount64(),std::memory_order_release);}}
  CURSORINFO cursor{sizeof(CURSORINFO)};
  bool hidden=GetCursorInfo(&cursor)&&!(cursor.flags&CURSOR_SHOWING);
- if(freecam::active.load()||!should_run(aim_on,menu_open.load(),game_window&&GetForegroundWindow()==game_window,(GetAsyncKeyState(VK_RBUTTON)&0x8000)!=0,hidden,aim_always)){silent::clear();controller.reset();control.pending=false;control.step_time=0;return;}
- if(!control.ready){silent::clear();controller.reset();return;}
+ bool firing=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
+ bool held=activation_held((GetAsyncKeyState(VK_RBUTTON)&0x8000)!=0,firing,silent::enabled.load());
+ auto epoch=silent::reset_epoch.load();if(epoch!=burst_epoch){burst.reset();burst_epoch=epoch;}
+ if(!silent::enabled.load()||!firing)burst.reset();
+ if(freecam::active.load()||!should_run(aim_on,menu_open.load(),game_window&&GetForegroundWindow()==game_window,held,hidden,aim_always)){burst.reset();silent::clear(silent::ClearReason::Inactive);controller.reset();control.pending=false;control.step_time=0;return;}
+ if(!control.ready){burst.reset();silent::clear(silent::ClearReason::NoControl);controller.reset();return;}
  if(silent::enabled){controller.reset();control.pending=false;control.step_time=0;
-  if(silent::state.load()==silent::State::Ready)silent::publish(silent::solve(candidates,control_view,axis,selection_fov(aim_fov,float(control.base_fov),float(control.projection_scale)),static_cast<Priority>(std::clamp(aim_priority,0,2))));else silent::clear();
+  double frame_budget=ImGui::GetIO().DeltaTime*3000.;
+  unsigned lifetime=firing&&std::isfinite(frame_budget)?static_cast<unsigned>(std::clamp(frame_budget,80.,180.)):80;
+  if(silent::state.load()==silent::State::Ready){
+   if(!visibility_available&&firing&&burst.target()){
+    // No new depth read is not evidence that the target became occluded.
+    // Keep the lock and the existing bounded deadline; never extend stale aim.
+    silent::clear_reason.store(silent::ClearReason::NoVisibilityData);silent::burst_target.store(burst.target());return;
+   }
+   auto solution=burst.step(candidates,control_view,axis,selection_fov(aim_fov,float(control.base_fov),float(control.projection_scale)),static_cast<Priority>(std::clamp(aim_priority,0,2)),firing);
+   silent::publish(solution,lifetime);silent::burst_target.store(burst.target(),std::memory_order_relaxed);
+  }else {burst.reset();silent::clear(silent::ClearReason::Backend);}
   return;
  }
  silent::clear();

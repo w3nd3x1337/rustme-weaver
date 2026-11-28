@@ -2,6 +2,7 @@
 #include "client/modules/visuals/perspective.hpp"
 #include "client/modules/visuals/native_skins.hpp"
 #include "client/modules/combat/fastshoot.hpp"
+#include "client/modules/misc/autoarmor.hpp"
 #include "client/modules/combat/hit_feedback.hpp"
 #include "client/modules/combat/silent_state.hpp"
 #include "client/game/silent_runtime.hpp"
@@ -29,12 +30,19 @@
 #include <stdexcept>
 #include <unordered_set>
 #include <cstring>
+#include <chrono>
 
 namespace internal_client {
 HMODULE module_handle{};
 std::atomic<bool> running{false},stop_requested{false},drawing_enabled{true};
 std::atomic<unsigned> rendered_last_frame{0},swap_count{0},translate_count{0};
 std::atomic<int> preferred_axis{-1};
+std::atomic<bool> weapon_recoil_requested{false},weapon_fast_requested{false};
+std::atomic<float> weapon_fast_multiplier{1};
+std::atomic<int> weapon_fast_burst{3};
+std::atomic<uint64_t> weapon_effect_us{0},weapon_effect_max_us{0};
+std::atomic<unsigned> weapon_profile_count{0};
+std::atomic<uint64_t> weapon_profile_scan_cursor{0};
 std::filesystem::path directory;
 std::shared_ptr<const Frame> latest_frame;
 Session session;
@@ -47,6 +55,7 @@ void log_line(const std::string& text) {
 void save_status(const std::string& error = {}) {
     const auto finite=[](float value){return std::isfinite(value)?value:0.f;};
     auto frame = std::atomic_load(&latest_frame);
+    auto prediction=client_gui::prediction::diagnostic();auto network=latency::current();
     unsigned held_items=0;if(frame)for(const auto& entity:frame->entities)if(!entity.item.empty())++held_items;
     std::ofstream file(directory / L"internal-status.json");
     file << "{\"client\":\"weaver\",\"cameraValid\":" << (frame&&frame->camera_valid?"true":"false") << ",\"processId\":" << GetCurrentProcessId() << ",\"tick\":" << GetTickCount64() << ",\"running\":" << (running.load()?"true":"false")
@@ -63,8 +72,11 @@ void save_status(const std::string& error = {}) {
          << ",\"chamsPasses\":"<<client_gui::chams::passes()<<",\"chamsFailed\":"<<(client_gui::chams::failed.load()?"true":"false")
          << ",\"translateCalls\":" << translate_count.load() << ",\"axis\":" << preferred_axis.load()
          << ",\"movementBindingsValid\":"<<(movement_bindings_valid()?"true":"false")<<",\"movementOverrideActive\":"<<(movement_override_active()?"true":"false")<<",\"projectileProfileValid\":"<<(frame&&frame->ballistics.valid?"true":"false")<<",\"pingValid\":"<<(frame&&frame->ballistics.ping_valid?"true":"false")<<",\"projectileSpeedPerTick\":"<<(frame&&frame->ballistics.valid?frame->ballistics.speed_per_tick:0)<<",\"pingMs\":"<<(frame&&frame->ballistics.ping_valid?frame->ballistics.ping_ms:0)<<",\"pingMeasured\":"<<(frame&&frame->ballistics.ping_valid&&frame->ballistics.measured_ping?"true":"false")
+         << ",\"predictionEnabled\":"<<(client_gui::detail::aim_predict?"true":"false")<<",\"predictionMode\":"<<client_gui::detail::aim_predict_mode<<",\"predictionStatus\":"<<int(prediction.status)<<",\"predictionDistance\":"<<prediction.distance<<",\"predictionFlightMs\":"<<prediction.flight_seconds*1000<<",\"predictionLeadMs\":"<<prediction.lead_seconds*1000<<",\"predictionNetworkMs\":"<<prediction.network_seconds*1000<<",\"projectileMaxDistance\":"<<(frame&&frame->ballistics.valid?frame->ballistics.max_distance:0)<<",\"pingTcp\":"<<(network.valid&&network.tcp?"true":"false")
          << ",\"metabolismValid\":"<<(frame&&frame->hud.status.valid?"true":"false")<<",\"handsPasses\":"<<client_gui::hands::passes()<<",\"hurtCancellations\":"<<hurt_cancel_count()
          << ",\"lootSlots\":"<<client_gui::fastloot::available.load()<< ",\"lootClicks\":"<<client_gui::fastloot::sent.load()<< ",\"lootConfirmed\":"<<client_gui::fastloot::confirmed.load()<< ",\"lootFailed\":"<<client_gui::fastloot::failed.load()
+         << ",\"lootBindingsReady\":"<<(loot_bindings_ready()?"true":"false")<<",\"lootDirectReady\":"<<(client_gui::fastloot::direct_ready.load()?"true":"false")<<",\"lootActivation\":"<<client_gui::fastloot::activation
+         << ",\"autoArmorEnabled\":"<<(client_gui::autoarmor::enabled?"true":"false")<<",\"armorTransfers\":"<<client_gui::autoarmor::equipped.load()<<",\"lootInstant\":"<<(client_gui::fastloot::instant?"true":"false")<<",\"fastShootBurst\":"<<client_gui::fastshoot::burst
          << ",\"hitSoundReady\":"<<(client_gui::hit_feedback::source_ready.load()?"true":"false")<< ",\"hitSoundsPlayed\":"<<client_gui::hit_feedback::played.load()
          << ",\"hitEvents\":"<<client_gui::hit_feedback::events.load()<<",\"hitSoundFailures\":"<<client_gui::hit_feedback::play_failures.load()
          << ",\"hitSoundsActive\":"<<client_gui::hit_feedback::active_sounds()<<",\"hitSoundsCompleted\":"<<client_gui::hit_feedback::completed_sounds()
@@ -72,10 +84,16 @@ void save_status(const std::string& error = {}) {
          << ",\"silentOriginalYaw\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_original.load()).yaw)<<",\"silentOriginalPitch\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_original.load()).pitch)
          << ",\"silentCenterYaw\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_center.load()).yaw)<<",\"silentCenterPitch\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_center.load()).pitch)
          << ",\"silentWrittenYaw\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_written.load()).yaw)<<",\"silentWrittenPitch\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_written.load()).pitch)
+         << ",\"silentConstructed\":"<<client_gui::aim::silent::constructed.load()<<",\"silentEarlyRedirected\":"<<client_gui::aim::silent::early_redirected.load()<<",\"silentConstructionOriginalBits\":"<<client_gui::aim::silent::construction_original.load()<<",\"silentSerializedBits\":"<<client_gui::aim::silent::serialized_angles.load()<<",\"silentLastShotTarget\":"<<client_gui::aim::silent::last_shot_target.load()
+         << ",\"silentSkippedDisabled\":"<<client_gui::aim::silent::skipped_disabled.load()<<",\"silentSkippedMissing\":"<<client_gui::aim::silent::skipped_missing.load()<<",\"silentSkippedExpired\":"<<client_gui::aim::silent::skipped_expired.load()<<",\"silentSkippedBusy\":"<<client_gui::aim::silent::skipped_busy.load()<<",\"silentSkippedInvalid\":"<<client_gui::aim::silent::skipped_invalid.load()<<",\"silentSkippedInactive\":"<<client_gui::aim::silent::skipped_inactive.load()<<",\"silentWriteFailures\":"<<client_gui::aim::silent::write_failures.load()<<",\"silentLastClearReason\":"<<int(client_gui::aim::silent::last_skip_clear_reason.load())
          << ",\"silentOriginalBits\":"<<client_gui::aim::silent::last_original.load()<<",\"silentCenterBits\":"<<client_gui::aim::silent::last_center.load()<<",\"silentFirstOriginalBits\":"<<client_gui::aim::silent::first_original.load()<<",\"silentFirstCenterBits\":"<<client_gui::aim::silent::first_center.load()<<",\"silentCameraTick\":"<<client_gui::aim::silent::camera_tick.load()<<",\"silentEnabled\":"<<(client_gui::aim::silent::enabled.load()?"true":"false")
          << ",\"skinDirectRemap\":"<<(client_gui::native_skins::direct_remap.load()?"true":"false")
          << ",\"noRecoilEnabled\":"<<(client_gui::detail::no_recoil_on?"true":"false")<<",\"noRecoilReady\":"<<(client_gui::detail::recoil_ready.load()?"true":"false")
          << ",\"noRecoilCurvesReady\":"<<(client_gui::detail::recoil_curve_ready.load()?"true":"false")<<",\"noRecoilCurveFrames\":"<<client_gui::detail::recoil_curve_frames.load()
+         << ",\"weaponEffectsUs\":"<<weapon_effect_us.load()<<",\"weaponEffectsMaxUs\":"<<weapon_effect_max_us.load()
+         << ",\"knownWeaponProfiles\":"<<weapon_profile_count.load()<<",\"weaponProfileScanCursor\":"<<weapon_profile_scan_cursor.load()
+         << ",\"weaponProfileHookState\":"<<client_gui::aim::silent::profile_hook_state.load()<<",\"receivedWeaponProfiles\":"<<client_gui::aim::silent::received_profile_count.load()
+         << ",\"weaponRecoilRequested\":"<<(weapon_recoil_requested.load()?"true":"false")<<",\"activeWeaponProfile\":"<<(frame?frame->weapon_profile:0)<<",\"shotProfileRevision\":"<<client_gui::aim::silent::weapon_revision.load()<<",\"shotWeaponStream\":"<<client_gui::aim::silent::weapon_stream.load()
          << ",\"ambienceTimePreset\":"<<client_gui::ambience::time_preset<<",\"ambienceTimeReady\":"<<(client_gui::ambience::time_ready.load()?"true":"false")
          << ",\"autoSprintActive\":"<<(client_gui::movement_assist::sprinting.load()?"true":"false")
          << ",\"timerActive\":"<<(client_gui::timer::active.load()?"true":"false")<< ",\"timerMultiplier\":"<<client_gui::timer::multiplier<<",\"timerEnabled\":"<<(client_gui::timer::enabled?"true":"false")
@@ -93,14 +111,22 @@ DWORD WINAPI worker(void*) {
         log_line("hooks enabled");
         ULONGLONG last_status = 0;
         while (!stop_requested.load()) {
+            weapon_recoil_requested.store(client_gui::detail::no_recoil_on.load());
+            weapon_fast_requested.store(client_gui::fastshoot::enabled.load());
             silent_runtime::tick();
             std::string error;
             try { std::atomic_store(&latest_frame, sample()); }
             catch (const std::exception& e) { std::atomic_store(&latest_frame, std::shared_ptr<const Frame>{}); error = e.what(); }
+            auto weapon_start=std::chrono::steady_clock::now();
+            auto weapon_frame=std::atomic_load(&latest_frame);
+            update_weapon_effects(weapon_frame?weapon_frame->weapon_profile:0);
+            auto weapon_us=static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-weapon_start).count());
+            weapon_effect_us.store(weapon_us);weapon_effect_max_us.store(std::max(weapon_effect_max_us.load(),weapon_us));
             if (GetTickCount64() - last_status >= 1000) { save_status(error); last_status = GetTickCount64(); }
             Sleep(20);
         }
     } catch (const std::exception& e) { log_line(std::string("error: ") + e.what()); save_status(e.what()); }
+    update_weapon_effects(0,true);
     silent_runtime::stop();latency::stop();drawing_enabled.store(false);
     stop_requested.store(true);
     ULONGLONG gui_deadline = GetTickCount64() + 2000;

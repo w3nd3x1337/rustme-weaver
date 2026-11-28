@@ -13,6 +13,7 @@
 #include "client/modules/combat/hit_feedback.hpp"
 #include "client/modules/combat/hit_notification.hpp"
 #include "client/modules/combat/silent_state.hpp"
+#include "client/modules/combat/prediction.hpp"
 #include <map>
 #include <functional>
 #include <fstream>
@@ -1205,8 +1206,14 @@ static void BackendContent(float cx,float cy,float cw){
  if(std::string(module->name())=="AimBot"){
   gDebugBounds["aim:silent"]={C.x,C.cur,C.x+C.w,C.cur+U(38)};
   if(RowToggle(ICON_FA_CROSSHAIRS,"Silent",&gSilentToggle))client_gui::aim::silent::set_enabled(gSilentToggle);
+  Row status=RowBegin(28,false);TextL(C.dl,status.labelX,status.cy,P.text,client_gui::aim::silent::status_text(),kText,status.right,U(8));
+  if(ImGui::IsMouseHoveringRect(status.a,status.b))ImGui::SetTooltip("%s",client_gui::aim::silent::status_text());
  }
  rows(0,split);
+ if(std::string(module->name())=="FastShoot"){
+  Row row=RowBegin(48,false);TextL(C.dl,row.labelX,row.cy,P.text,"Сервер ограничивает темп стрельбы",kText,row.right,U(8));
+  if(ImGui::IsMouseHoveringRect(row.a,row.b))ImGui::SetTooltip("Локальное изменение темпа и числа пуль отключено: сервер не принимал дополнительные выстрелы.");
+ }
  if(std::string(module->name())=="HitSound")ActionRow(ICON_FA_VOLUME_HIGH,"Preview sound",[]{client_gui::hit_feedback::preview();});
  if(std::string(module->name())=="PlayerESP")ActionRow(ICON_FA_PALETTE,"Color",[]{gExternalColor=client_gui::detail::esp_color;gColorPickPos=ImGui::GetIO().MousePos;gColorPickRequest=true;});
  if(std::string(module->name())=="Friends"){
@@ -1217,7 +1224,14 @@ static void BackendContent(float cx,float cy,float cw){
  CardBegin(preview?"Preview":"Settings",ImVec2(origin.x+width+U(13),origin.y),width,std::string(module->name())!="SkinChanger");
  if(preview){float height=std::string(module->name())=="PlayerESP"?422:260;float x=C.x+(width-U(220))*0.5f;float y=C.cur;
   if(std::string(module->name())=="PlayerESP")client_gui::skeet_native::draw_player_preview(x,y,S);else client_gui::skeet_native::draw_item_preview(x,y,S);C.cur+=U(height)+U(10);
- }else rows(split,settings.size());float right=CardEnd();ImGui::PopID();
+ }else rows(split,settings.size());
+ if(std::string(module->name())=="AimBot"&&client_gui::detail::aim_predict){
+  const char* text=client_gui::prediction::status_text();Row row=RowBegin(30,false);TextL(C.dl,row.labelX,row.cy,P.text,text,kText,row.right,U(8));
+  if(ImGui::IsMouseHoveringRect(row.a,row.b))ImGui::SetTooltip("%s",text);
+  auto result=client_gui::prediction::diagnostic();
+  if(result.flight_seconds>0){char text[160]{};std::snprintf(text,sizeof(text),"%.0f м · полёт %.0f мс · сеть %.0f мс",result.distance,result.flight_seconds*1000,result.network_seconds*1000);Row numbers=RowBegin(28,false);TextL(C.dl,numbers.labelX,numbers.cy,P.text,text,kText,numbers.right,U(8));}
+ }
+ float right=CardEnd();ImGui::PopID();
  ImGui::SetCursorScreenPos(ImVec2(origin.x,origin.y+ImMax(left,right)));ImGui::Dummy(ImVec2(cw,U(2)));ImGui::EndChild();
 }
 struct ModuleIconEntry {const char* name;const char* glyph;};
@@ -1242,6 +1256,7 @@ static const ModuleIconEntry kModuleIcons[]={
  {"Particles",ICON_FA_WAND_MAGIC_SPARKLES},
  {"Timer",ICON_FA_STOPWATCH},
  {"FastLoot",ICON_FA_BOX_OPEN},
+ {"AutoArmor",ICON_FA_SHIELD_HALVED},
  {"FreeCum",ICON_FA_VIDEO},
  {"Ambience",ICON_FA_CLOUD_MOON},
  {"FovChanger",ICON_FA_EXPAND},
