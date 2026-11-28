@@ -2,10 +2,12 @@
 GLuint skin_preview_texture{};
 float skin_preview_aspect=1;
 bool skin_preview_attempted=false;
+ULONGLONG skin_preview_retry{};
 std::string skin_preview_key;
 void load_skin_preview(const std::wstring& relative) {
- if(skin_preview_attempted)return;
+ if(skin_preview_attempted&&(skin_preview_texture||GetTickCount64()<skin_preview_retry))return;
  skin_preview_attempted=true;
+ skin_preview_retry=GetTickCount64()+1000;
  namespace sk=client_gui::native_skins;
  int wi=std::clamp(sk::weapon,0,int(sk::catalog.size()-1));auto& w=sk::catalog[wi];int vi=std::clamp(sk::selected[wi],0,int(w.variants.size()-1));auto* record=client_gui::skin_bundle::find(w.name,w.variants[vi]);if(!record)return;auto bytes=client_gui::skin_bundle::icon(*record);if(!bytes)return;
  HRESULT init=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
@@ -40,12 +42,11 @@ void draw_skin_preview(float x,float y,float dpi){
  auto key=item.name+"_"+item.variants[selected];
  if(skin_preview_key!=key){if(skin_preview_texture)glDeleteTextures(1,&skin_preview_texture);skin_preview_texture=0;skin_preview_attempted=false;skin_preview_key=key;}
  auto relative=std::string("skins/icons/")+key+".png";load_skin_preview(std::wstring(relative.begin(),relative.end()));
- auto* draw=ImGui::GetWindowDrawList();ImVec2 a{x,y},b{x+220*dpi,y+260*dpi};
- draw->AddRectFilled(a,b,IM_COL32(22,22,22,255));
- const int border[]={22,60,40,40,40,60,22};for(int n=0;n<=6;++n){float o=std::round(n*dpi);draw->AddRect({a.x-o,a.y-o},{b.x+o,b.y+o},IM_COL32(border[n],border[n],border[n],255),0,0,std::max(1.f,std::round(dpi)));}
- auto c=weaver::theme::p().accent.u32();draw->AddRectFilledMultiColor({x+1,y+1},{b.x-1,y+3*dpi},c,IM_COL32(40,40,40,255),IM_COL32(40,40,40,255),c);
+ auto* draw=ImGui::GetWindowDrawList();
+ auto c=weaver::theme::p().accent.u32();
  if(skin_preview_texture){float w=190*dpi,h=w/skin_preview_aspect;if(h>190*dpi){h=190*dpi;w=h*skin_preview_aspect;}ImVec2 lo{x+(220*dpi-w)/2,y+15*dpi+(190*dpi-h)/2};draw->AddImage(static_cast<ImTextureID>(skin_preview_texture),lo,{lo.x+w,lo.y+h});}
  else draw->AddText({x+14*dpi,y+88*dpi},IM_COL32(190,190,190,255),"Нет готовой иконки");
- draw->AddText({x+12*dpi,y+215*dpi},IM_COL32(220,220,220,255),item.name.c_str());
- draw->AddText({x+12*dpi,y+237*dpi},c,selected?item.variants[selected].c_str():"Стандартный");
+ auto* font=client_gui::umbrella::hud_font(18*dpi);
+ draw->AddText(font,font->FontSize,{x+12*dpi,y+215*dpi},IM_COL32(220,220,220,255),client_gui::items::display_name(item.name).c_str());
+ draw->AddText(font,font->FontSize,{x+12*dpi,y+237*dpi},c,selected?item.variants[selected].c_str():"Стандартный");
 }

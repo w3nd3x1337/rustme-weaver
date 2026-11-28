@@ -36,11 +36,15 @@ std::string bind_name(int key) {
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     WNDPROC previous = original_proc.load();
     if (!previous) return DefWindowProcW(window, message, wparam, lparam);
-    if((message==WM_KEYDOWN||message==WM_SYSKEYDOWN||message==WM_KEYUP||message==WM_SYSKEYUP)&&wparam==VK_F5){
+    if(wparam==VK_INSERT&&(message==WM_KEYDOWN||message==WM_SYSKEYDOWN||message==WM_KEYUP||message==WM_SYSKEYUP)){
+        if((message==WM_KEYDOWN||message==WM_SYSKEYDOWN)&&!(lparam&(1LL<<30)))menu_open.store(!menu_open.load());
+        return 0;
+    }
+    if(client_gui::perspective::ready.load()&&(message==WM_KEYDOWN||message==WM_SYSKEYDOWN||message==WM_KEYUP||message==WM_SYSKEYUP)&&wparam==VK_F5){
         if((message==WM_KEYDOWN||message==WM_SYSKEYDOWN)&&!(lparam&(1LL<<30))&&!menu_open.load()&&GetForegroundWindow()==window)client_gui::perspective::request();
         return 0;
     }
-    if(message==WM_INPUT){RAWINPUT raw{};UINT bytes=sizeof(raw);if(GetRawInputData((HRAWINPUT)lparam,RID_INPUT,&raw,&bytes,sizeof(RAWINPUTHEADER))!=(UINT)-1&&raw.header.dwType==RIM_TYPEKEYBOARD&&raw.data.keyboard.VKey==VK_F5)return DefWindowProcW(window,message,wparam,lparam);}
+    if(client_gui::perspective::ready.load()&&message==WM_INPUT){RAWINPUT raw{};UINT bytes=sizeof(raw);if(GetRawInputData((HRAWINPUT)lparam,RID_INPUT,&raw,&bytes,sizeof(RAWINPUTHEADER))!=(UINT)-1&&raw.header.dwType==RIM_TYPEKEYBOARD&&raw.data.keyboard.VKey==VK_F5)return DefWindowProcW(window,message,wparam,lparam);}
     if(message==WM_MOUSEWHEEL&&zoom::wheel((float)GET_WHEEL_DELTA_WPARAM(wparam)/WHEEL_DELTA))return 0;
     if (message == WM_KILLFOCUS) menu_open.store(false);
     if (message >= WM_KEYFIRST && message <= WM_KEYLAST || message >= WM_MOUSEFIRST && message <= WM_MOUSELAST || message == WM_KILLFOCUS || message == WM_SETFOCUS) {

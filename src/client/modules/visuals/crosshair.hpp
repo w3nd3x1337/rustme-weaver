@@ -6,7 +6,7 @@
 namespace client_gui::crosshair {
 inline bool enabled=true;
 inline float length=190,gap=15,speed=12,opacity=1,red=255,green=255,blue=255;
-inline int color_mode=2;
+inline int color_mode=0;
 inline float alpha=0;
 inline void reset(){alpha=0;}
 inline void draw(bool aiming,bool available){

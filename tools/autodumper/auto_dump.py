@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 
 HERE = Path(__file__).resolve().parent
@@ -157,6 +158,8 @@ def find_read_probe():
 
 
 def check_native(native, cache, run):
+    from jvm_layout import session_metadata
+    native.update(session_metadata(cache))
     probe = find_read_probe()
     if not probe.exists():
         raise ValueError('Отсутствует ReadProbe.exe из сборки клиента')
@@ -177,6 +180,7 @@ def bind(snapshot_path, run):
         print('Семантика сохранённого профиля изменилась: ' + str(error), flush=True)
         native = None
     if native is not None:
+        snapshot_path.write_bytes(json_bytes(data))
         check_native(native, cache, run)
         return native
     names = set(cache['names'])
@@ -270,6 +274,20 @@ def verify_or_refresh(cache, run, refresh):
     try:
         return try_previous_layout(cache, run), cache
     except MissingRole:
+        removed=False
+        try:
+            previous=read_json(PROJECT/'src/client/game/generated/classes.json')
+            session=read_json(PROJECT/'bin/FreeCum/Release/session.json')
+            old={int(cl['klass'],16):cl['name'] for cl in previous}
+            core={old.get(int(str(session.get(key,'0x0')),0)) for key in ('minecraftKlass','entityBaseKlass','boundsKlass','renderManagerKlass','layoutRootKlass')}-{None}
+            removed=len(core-set(cache['names']))>=2
+        except (OSError,ValueError,KeyError):pass
+        if removed:raise
+        # A fresh scan cannot restore classes removed by a complete rename.
+        # Avoid repeating that scan on every failed bind of the same update.
+        cache_file=BINDING/'fielddump-classes.json'
+        if cache_file.exists() and time.time()-cache_file.stat().st_mtime<180:
+            raise
         print('Класс отсутствует в кэше. Обновляю список после загрузки мира перед выводом о несовместимости.', flush=True)
         current = refresh()
         return try_previous_layout(current, run), current
@@ -335,15 +353,27 @@ def try_previous_layout(cache, run):
                     if not fields:
                         raise RuntimeError('Не удалось проверить прежние оффсеты класса ' + name + '; полный дамп автоматически не запускается при ошибке чтения')
                     decoded = {'fields': fields}
-                if field_identity(decoded['fields']) != field_identity(cl['fields']):
+                if field_identity(decoded['fields']) != field_identity(cl['fields']) and name.startswith(('rustme/','ru/rustme/','net/minecraft/','com/mojang/','java/util/','java/nio/','it/unimi/')):
                     raise LayoutMismatch('Изменились поля или оффсеты класса ' + name)
+                cl=dict(cl,fields=decoded['fields'])
             classes.append(dict(cl, klass=current[name], superKlass=hex(memory.q(klass + memory.super_offset))))
+        # The core can stay compatible while the JVM loads hit effects/enums.
+        known={cl['name'] for cl in classes};unresolved=[]
+        for name,address in current.items():
+            if name in known:continue
+            klass=int(address,16)
+            try:
+                count=int.from_bytes(memory.read(memory.q(klass+memory.field_status_offset),4),'little')
+                decoded={'fields':[]} if count==0 else schema(memory,klass)
+                if decoded is None:decoded=schema(memory,klass,65536)
+                if decoded is None:raise ValueError('Field stream unavailable')
+                classes.append(dict(name=name,klass=address,superKlass=hex(memory.q(klass+memory.super_offset)),fields=decoded['fields']))
+            except (ValueError,OSError):unresolved.append(dict(name=name,klass=address,reason='Field stream unavailable'))
         memory.validate_start(cache['processStartUtcTicks'])
-    finally:
-        memory.close()
+    finally:memory.close()
     snapshot = {'processId': cache['processId'], 'processStartUtcTicks': cache['processStartUtcTicks'],
-                'classes': classes, 'unresolvedClasses': [], 'loadedClasses': len(current),
-                'decodedClasses': len(classes), 'fieldCount': sum(len(cl['fields']) for cl in classes), 'unresolvedClassCount': 0}
+                'classes': classes, 'unresolvedClasses': unresolved, 'loadedClasses': len(current),
+                'decodedClasses': len(classes), 'fieldCount': sum(len(cl['fields']) for cl in classes), 'unresolvedClassCount': len(unresolved)}
     path = run / 'validated-previous-offsets.json'
     path.write_bytes(json_bytes(snapshot))
     return path
@@ -358,6 +388,14 @@ def run_dump(args, run):
         existing = read_json(cache_file)
         if (existing.get('processId'), str(existing.get('processStartUtcTicks'))) == (target['pid'], target['ticks']):
             args.reuse_cache = True
+            session_file=PROJECT/'bin/FreeCum/Release/session.json'
+            if session_file.exists() and time.time()-cache_file.stat().st_mtime>60:
+                previous_session=read_json(session_file)
+                modules=previous_session.get('moduleBindings',{})
+                pending=any(modules.get(key,{}).get('status') in ('unavailable','pending') for key in ('no-recoil','skins','held-items','hit-feedback'))
+                if pending:
+                    print('Обновляю список JVM-классов: часть модулей могла загрузиться после прежнего сканирования.',flush=True)
+                    args.reuse_cache=False
     if args.reuse_cache:
         cache = read_json(cache_file)
         if (cache['processId'], str(cache['processStartUtcTicks'])) != (target['pid'], target['ticks']):
@@ -412,6 +450,8 @@ def run_dump(args, run):
             icons.write_bytes(previous_icons)
     snapshot = read_json(snapshot_path)
     validate_session(session, snapshot)
+    from jvm_layout import session_metadata
+    session.update(session_metadata(read_json(BINDING/'fielddump-classes.json')))
     complete_bound_classes(session, snapshot, run)
     (run / 'enriched-offsets.json').write_bytes(json_bytes(snapshot))
     classes = class_signatures(snapshot['classes'])
@@ -427,6 +467,9 @@ def run_dump(args, run):
         BINDING / 'live-session.json': payload,
         PROJECT / 'bin/FreeCum/Release/session.json': payload,
     }
+    if session.get('layoutVersion')=='auto-native-v1':
+        from native_binding import make_profile
+        changes[HERE/'profiles'/('native-'+schema_id[:16]+'.json')]=json_bytes(make_profile(session,snapshot))
     if not reused:
         changes[PROJECT / 'src/client/game/generated/autodump.generated.hpp'] = generate_header(classes, schema_id)
         changes[PROJECT / 'src/client/game/generated/classes.json'] = json_bytes(classes)
@@ -452,6 +495,7 @@ def run_dump(args, run):
               'schemaSha256': schema_id, 'changedFiles': [str(path.relative_to(PROJECT)) for path in changes],
               'runtimeReady': session.get('runtimeReady'), 'migrationStatus': session.get('migrationStatus'),
               'validatedFeatures': session.get('validatedFeatures', []), 'unvalidatedFeatures': session.get('unvalidatedFeatures', []),
+              'moduleBindings': session.get('moduleBindings', {}),
               'rebuildRequired': not reused and session.get('layoutVersion') != 'auto-native-v1',
               'loadedClientReloaded': False, 'backup': str(run / 'backup')}
     (run / 'report.json').write_bytes(json_bytes(report))

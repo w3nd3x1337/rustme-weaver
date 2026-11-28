@@ -146,6 +146,12 @@ internal static class WeaverLauncher
         using (var b = File.OpenRead(second)) return hash.ComputeHash(a).SequenceEqual(hash.ComputeHash(b));
     }
 
+    private static string LibraryHash(string path)
+    {
+        using (var hash = SHA256.Create())
+        using (var file = File.OpenRead(path)) return BitConverter.ToString(hash.ComputeHash(file)).Replace("-", "");
+    }
+
     private static bool SessionMatches(string path, Process game)
     {
         try {
@@ -202,6 +208,7 @@ internal static class WeaverLauncher
         string session = Path.Combine(runtime, "session.json");
         string statusFile = Path.Combine(runtime, "internal-status.json");
         RequireFile(injector); RequireFile(library);
+        Write("DLL: " + library + " | SHA256 " + LibraryHash(library));
         using (var game = FindGame()) {
             long startTicks = game.StartTime.ToUniversalTime().Ticks;
             Write("Weaver | RustMe PID " + game.Id);
@@ -228,10 +235,9 @@ internal static class WeaverLauncher
                     if (Fresh(status, game.Id, now > 5000 ? now - 5000 : 0) && IsTrue(status, "running")) {
                         string activeLibrary = modules.Any(m => m.FileName.Equals(loaded, StringComparison.OrdinalIgnoreCase)) ? loaded : modules[modules.Length - 1].FileName;
                         if (SameLibrary(library, activeLibrary)) {
-                            if (IsTrue(status, "guiReady") && Value(status, "error").Length == 0) { Write("Последняя версия Weaver уже запущена."); return; }
-                            throw new InvalidOperationException("Weaver уже работает, но не готов: " + Value(status, "error") + ". Отключи его клавишей F10 и повтори запуск.");
+                            Write("Подхватываю обновлённые привязки модулей...");
                         }
-                        Write("Останавливаю предыдущую версию перед обновлением DLL...");
+                        Write("Останавливаю предыдущую версию перед обновлением клиента и привязок...");
                         ulong stopTick = GetTickCount64();
                         Run(injector, runtime, 45000, game.Id.ToString(CultureInfo.InvariantCulture), activeLibrary, "stop");
                         var stopping = Stopwatch.StartNew(); bool stopped = false;
@@ -257,13 +263,15 @@ internal static class WeaverLauncher
             Write("Ожидаю готовность клиента...");
             var timer = Stopwatch.StartNew();
             string lastError = "";
-            while (timer.ElapsedMilliseconds < 20000) {
+            bool loadedWaitingForRender = false;
+            while (timer.ElapsedMilliseconds < 60000) {
                 game.Refresh();
                 if (game.HasExited) throw new InvalidOperationException("Игра закрылась во время запуска.");
                 try {
                     var status = ReadJson(statusFile);
                     if (Fresh(status, game.Id, injectionTick)) {
                         lastError = Value(status, "error");
+                        loadedWaitingForRender = IsTrue(status, "running") && IsTrue(status, "cameraValid") && lastError.Length == 0;
                         if (IsTrue(status, "running") && IsTrue(status, "guiReady") && lastError.Length == 0) { Write("Инжект выполнен. Insert — меню, F10 — отключение."); return; }
                         if (!IsTrue(status, "running")) throw new InvalidOperationException("Клиент остановился: " + lastError);
                     }
@@ -271,6 +279,7 @@ internal static class WeaverLauncher
                 catch (ArgumentException) { }
                 Thread.Sleep(150);
             }
+            if (loadedWaitingForRender) { Write("Клиент загружен, данные игры читаются. Открой окно RustMe: интерфейс появится при возобновлении отрисовки."); return; }
             throw new TimeoutException("Клиент не подтвердил готовность." + (lastError.Length > 0 ? " Причина: " + lastError : " Проверь, что игровой мир загружен.") + " Журнал: " + Path.Combine(runtime, "internal-log.txt"));
         }
     }

@@ -1,0 +1,9 @@
+{
+  "rustme/997113231148": {
+    "atlasField": "mWe",
+    "atlasRotation": 1,
+    "uFields": ["nWe", "kWe"],
+    "vFields": ["jWe", "lWe"],
+    "proof": "Live OpenGL atlas readback: weapon, wood, stone and gate regions visually matched their item identifiers. GPU IDs are read anew for every process."
+  }
+}

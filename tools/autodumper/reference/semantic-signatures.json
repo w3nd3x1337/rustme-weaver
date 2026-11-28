@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "signatures": {
+    "fire-profile": {
+      "anchor": "ru/rustme/network/gun/FireProfilePacketData",
+      "fields": {"weaponId":"Ljava/lang/String;","weaponUuid":"Ljava/lang/String;","revision":"J","bulletSpeed":"F","bulletGravity":"F","bulletFriction":"F","hipPitchModifier":"F","hipYawModifier":"F","hipKick":"F","adsPitchModifier":"F","adsYawModifier":"F","adsKick":"F","recoil":"Lru/rustme/gun/recoil/GunRecoil;"},
+      "owners": true
+    },
+    "recoil-curve": {"anchor":"ru/rustme/gun/recoil/GunRecoil","fields":{"pitch":"Ljava/util/List;","yaw":"Ljava/util/List;"}},
+    "recoil-frame": {"anchor":"ru/rustme/gun/recoil/GunRecoilKeyFrame","fields":{"time":"F","min":"F","max":"F"}},
+    "hit-feedback": {"anchor":"ru/rustme/network/damage/HitMarkerKind","fields":{},"owners":true,"alternatives":[{"anchor":"ru/rustme/network/damage/HitMarkerPacketData","fields":{"kind":"Lru/rustme/network/damage/HitMarkerKind;"},"ownerAnchor":"ru/rustme/network/damage/HitMarkerKind"}]},
+    "metabolism": {"anchor":"ru/rustme/network/metabolism/MetabolismStorage","fields":{"health":"I","maxHealth":"I","hydration":"I","calories":"I"}},
+    "gun-controls": {"anchor":"ru/rustme/gun/action/input/GunControls","fields":{"aim":"Z"}},
+    "player-profile": {"anchor":"com/mojang/authlib/GameProfile","fields":{"name":"Ljava/lang/String;"}}
+  }
+}

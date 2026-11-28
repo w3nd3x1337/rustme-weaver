@@ -12,6 +12,7 @@
 #include "client/modules/combat/friends.hpp"
 #include "client/modules/combat/hit_feedback.hpp"
 #include "client/modules/combat/hit_notification.hpp"
+#include "client/modules/combat/silent_state.hpp"
 #include <map>
 #include <functional>
 #include <fstream>
@@ -24,6 +25,7 @@
 #include "astral_logo_data.hpp"
 #include "island_blur.hpp"
 #include "client/render/layers.hpp"
+#include "util/color/themeUtil.hpp"
 #include <vector>
 #include <string>
 #include <unordered_map>
@@ -78,6 +80,7 @@ static void BuildPalette(int theme, ImU32 custom_accent)
     const ImVec4& t = td.tint;
     P.light = td.light;
     P.accent = td.accent;
+    weaver::theme::set_accent(P.accent);
     if (!td.light)
     {
         P.rail = Tint(16, 16, 17, t);     P.side = Tint(19, 19, 20, t);     P.content = Tint(9, 9, 9, t);
@@ -832,14 +835,22 @@ static RailItem kRail[] = {
 };
 static std::unordered_map<weaver::Module*,bool> gEnabled;
 static std::unordered_map<weaver::Module*,bool> gEnabledBefore;
+static bool gSilentToggle=false;
 struct SettingProxy {int integer{};float floating{};bool seen=false;};
 static std::unordered_map<weaver::Setting*,SettingProxy> gSettingProxies;
 static std::map<std::pair<weaver::ListSetting*,int>,bool> gListProxies;
 static std::map<std::string,ImVec4> gDebugBounds;
 static int gSelected[9]{};
+static std::vector<std::string> gConfigNames;
+static std::string gSelectedConfig;
+static char gConfigName[97]{};
+static bool gNamingConfig=false,gFocusConfigName=false;
+static ULONGLONG gConfigRefresh=0;
+static void RefreshConfigs(bool force=false){auto now=GetTickCount64();if(force||now-gConfigRefresh>1000){gConfigNames=client_gui::detail::named_configs();gConfigRefresh=now;}}
 static float* gExternalColor=nullptr;
-static void BeginBackend(){for(auto* module:weaver::modules::all()){gEnabled[module]=module->enabled();gEnabledBefore[module]=module->enabled();}for(auto& item:gSettingProxies)item.second.seen=false;}
+static void BeginBackend(){gSilentToggle=client_gui::aim::silent::enabled.load();for(auto* module:weaver::modules::all()){gEnabled[module]=module->enabled();gEnabledBefore[module]=module->enabled();}for(auto& item:gSettingProxies)item.second.seen=false;}
 static void EndBackend(){
+ if(gSilentToggle!=client_gui::aim::silent::enabled.load())client_gui::aim::silent::set_enabled(gSilentToggle);
  for(auto& item:gEnabled)if(item.second!=gEnabledBefore[item.first])item.first->setEnabled(item.second);
  for(auto& item:gSettingProxies){auto* setting=item.first;auto& proxy=item.second;if(!proxy.seen)continue;
   if(setting->type==weaver::SettingType::Enum){auto* value=static_cast<weaver::EnumSetting*>(setting);if(value->get()!=proxy.integer)value->set(proxy.integer);}
@@ -1154,7 +1165,21 @@ static void EmptyPage(float cx, float cy, float cw, const char* name)
 }
 
 static void BackendContent(float cx,float cy,float cw){
- if(gRail==7){CardBegin("Configuration",ImVec2(cx,cy),cw);ActionRow(ICON_FA_FLOPPY_DISK,"Save configuration",[]{client_gui::detail::save_config();Notify("Configuration saved");});ActionRow(ICON_FA_ROTATE_RIGHT,"Load configuration",[]{client_gui::detail::load_config();Notify("Configuration loaded");});CardEnd();return;}
+ if(gRail==7){
+  RefreshConfigs();CardBegin(gSelectedConfig.empty()?"Configuration":gSelectedConfig.c_str(),ImVec2(cx,cy),cw);
+  ActionRow(ICON_FA_FLOPPY_DISK,"Save configuration",[]{gNamingConfig=true;gFocusConfigName=true;gConfigName[0]=0;});
+  if(gNamingConfig){Row row=RowBegin(40);ImGui::SetCursorScreenPos({row.left,row.cy-U(12)});PushSizedFont(FText,U(15));ImGui::SetNextItemWidth(row.right-row.left);
+   if(gFocusConfigName){ImGui::SetKeyboardFocusHere();gFocusConfigName=false;}
+   bool enter=ImGui::InputTextWithHint("##config_name","Название конфига",gConfigName,sizeof(gConfigName),ImGuiInputTextFlags_EnterReturnsTrue);PopSizedFont();
+   auto save=[](){std::string error;if(client_gui::detail::save_named_config(gConfigName,error)){gSelectedConfig=gConfigName;gNamingConfig=false;RefreshConfigs(true);Notify("Конфиг сохранён: "+gSelectedConfig);}else Notify(error);};
+   if(enter)save();ActionRow(ICON_FA_CHECK,"Сохранить с этим именем",save);
+  }
+  if(!gSelectedConfig.empty()){
+   ActionRow(ICON_FA_ROTATE_RIGHT,"Загрузить выбранный конфиг",[]{std::string error;if(client_gui::detail::load_named_config(gSelectedConfig,error))Notify("Конфиг загружен: "+gSelectedConfig);else Notify(error);});
+   ActionRow(ICON_FA_FLOPPY_DISK,"Обновить выбранный конфиг",[]{std::string error;if(client_gui::detail::save_named_config(gSelectedConfig,error))Notify("Конфиг обновлён: "+gSelectedConfig);else Notify(error);});
+  }
+  CardEnd();return;
+ }
  auto modules=PageModules();if(modules.empty()){EmptyPage(cx,cy,cw,kRail[gRail].name);return;}
  gSelected[gRail]=std::clamp(gSelected[gRail],0,int(modules.size()-1));auto* module=modules[gSelected[gRail]];
  ImGui::SetCursorScreenPos(ImVec2(cx,cy));ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize,U(4));ImGui::PushStyleColor(ImGuiCol_ChildBg,IM_COL32(0,0,0,0));
@@ -1176,7 +1201,12 @@ static void BackendContent(float cx,float cy,float cw){
    if(ImGui::IsItemHovered()&&setting->description&&setting->description[0])ImGui::SetTooltip("%s",setting->description);ImGui::PopID();
   }
  };
- ImGui::PushID(module);CardBegin(module->name(),origin,width);RowToggle(ICON_FA_POWER_OFF,"Enable",&gEnabled[module]);BackendKey(module);rows(0,split);
+ ImGui::PushID(module);CardBegin(module->name(),origin,width);RowToggle(ICON_FA_POWER_OFF,"Enable",&gEnabled[module]);BackendKey(module);
+ if(std::string(module->name())=="AimBot"){
+  gDebugBounds["aim:silent"]={C.x,C.cur,C.x+C.w,C.cur+U(38)};
+  if(RowToggle(ICON_FA_CROSSHAIRS,"Silent",&gSilentToggle))client_gui::aim::silent::set_enabled(gSilentToggle);
+ }
+ rows(0,split);
  if(std::string(module->name())=="HitSound")ActionRow(ICON_FA_VOLUME_HIGH,"Preview sound",[]{client_gui::hit_feedback::preview();});
  if(std::string(module->name())=="PlayerESP")ActionRow(ICON_FA_PALETTE,"Color",[]{gExternalColor=client_gui::detail::esp_color;gColorPickPos=ImGui::GetIO().MousePos;gColorPickRequest=true;});
  if(std::string(module->name())=="Friends"){
@@ -1184,7 +1214,7 @@ static void BackendContent(float cx,float cy,float cw){
   ActionRow(ICON_FA_PLUS,"Add friend",[]{if(client_gui::friends::add(nickname))nickname[0]=0;});auto names=client_gui::friends::names;for(auto name:names)ActionRow(ICON_FA_XMARK,name.c_str(),[name]{auto& list=client_gui::friends::names;list.erase(std::remove(list.begin(),list.end(),name),list.end());});
  }
  float left=CardEnd();
- CardBegin(preview?"Preview":"Settings",ImVec2(origin.x+width+U(13),origin.y),width);
+ CardBegin(preview?"Preview":"Settings",ImVec2(origin.x+width+U(13),origin.y),width,std::string(module->name())!="SkinChanger");
  if(preview){float height=std::string(module->name())=="PlayerESP"?422:260;float x=C.x+(width-U(220))*0.5f;float y=C.cur;
   if(std::string(module->name())=="PlayerESP")client_gui::skeet_native::draw_player_preview(x,y,S);else client_gui::skeet_native::draw_item_preview(x,y,S);C.cur+=U(height)+U(10);
  }else rows(split,settings.size());float right=CardEnd();ImGui::PopID();
@@ -1229,6 +1259,16 @@ static const char* ModuleIcon(const weaver::Module* module){
  return ICON_FA_PUZZLE_PIECE;
 }
 static void BackendSidebar(){
+ if(gRail==7){
+  RefreshConfigs();std::string query=Lower(gSearch);ImGui::SetCursorScreenPos(Pt(60,60));ImGui::BeginChild("##saved_configs",ImVec2(U(143),U(485)),false,ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoScrollbar);
+  ImVec2 origin=ImGui::GetCursorScreenPos();int visible=0;
+  for(auto& name:gConfigNames){if(!query.empty()&&Lower(name).find(query)==std::string::npos)continue;ImGui::PushID(name.c_str());float cy=origin.y+U(16.5f+33.f*visible);ImVec2 a(origin.x,cy-U(13.75f)),b(origin.x+U(140),cy+U(13.75f));
+   if(Btn("##config",a,b))gSelectedConfig=name;bool selected=name==gSelectedConfig;
+   if(selected||ImGui::IsItemHovered())ImGui::GetWindowDrawList()->AddRectFilled(a,b,WithA(P.sel,selected?1.f:.5f),U(3.5f));
+   ImU32 color=selected?P.accent:P.sideText;DrawIcon(ImGui::GetWindowDrawList(),ICON_FA_FLOPPY_DISK,{origin.x+U(15.5f),cy},color,16);TextL(ImGui::GetWindowDrawList(),origin.x+U(33.5f),cy,color,name.c_str(),kText,b.x-U(5),U(13));++visible;ImGui::PopID();
+  }
+  ImGui::SetCursorScreenPos({origin.x,origin.y+U(33.f*visible)});ImGui::Dummy({U(140),1});ImGui::EndChild();return;
+ }
  auto modules=PageModules();std::string query=Lower(gSearch);int visible=0;
  ImGui::SetCursorScreenPos(Pt(60,60));ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));ImGui::BeginChild("##sidebar_modules",ImVec2(U(143),U(485)),false,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoBackground);ImGui::PopStyleVar();
  ImVec2 origin=ImGui::GetCursorScreenPos();
@@ -1663,7 +1703,7 @@ void Menu::Init(int default_scale)
     if(!FLogo)FLogo=FText;
     for (int i = 0; i < 5; i++) if (kScales[i] == default_scale) st.scaleIdx = i;
     stDefault = st;
-    BuildPalette(st.theme, 0);
+    BuildPalette(st.theme, ImGui::ColorConvertFloat4ToU32(st.customAccent));
     ImGuiStyle& s = ImGui::GetStyle();
     ImGui::StyleColorsDark(&s);
     s.WindowRounding = 6; s.FrameRounding = 4; s.PopupRounding = 5; s.GrabRounding = 4;
@@ -1719,9 +1759,13 @@ void Menu::DebugOpen(int what)
 namespace client_gui::umbrella {
 void load_assets(ImGuiIO&,float dpi){gDpi=dpi;if(!gHostInitialized){st.scaleIdx=0;gPage=0;gSettingsOpen=true;gLayoutScale=0;gHostInitialized=true;}S=MenuScale();FitWindows();Menu::Init(kScales[st.scaleIdx]);gFontScale=S;gFontsDirty=false;}
 bool fonts_dirty(){return gFontsDirty||std::abs(MenuScale()-gFontScale)>.01f;}
+ImFont* hud_font(float pixels){return FText?weaver::ttf::at(FText,pixels):ImGui::GetFont();}
 void debug_scale(int percent){for(int i=0;i<5;++i)if(kScales[i]==percent){st.scaleIdx=i;gFontsDirty=true;return;}}
 float debug_visibility(){return gVisibility;}
 ImU32 theme_accent(){return P.accent;}
+int selected_theme(){return st.theme;}
+ImVec4 custom_accent(){return st.customAccent;}
+void set_theme(int index,ImVec4 custom){st.theme=std::clamp(index,0,6);st.customAccent=custom;BuildPalette(st.theme,ImGui::ColorConvertFloat4ToU32(custom));}
 void draw(float dpi){
  auto& io=ImGui::GetIO();bool open=gDemo||client_gui::detail::menu_open.load();
  if(open!=gTransitionTarget){gTransitionTarget=open;gTransitionStart=gVisibility;gTransitionTime=0;}

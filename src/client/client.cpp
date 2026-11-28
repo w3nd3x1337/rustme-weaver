@@ -3,6 +3,8 @@
 #include "client/modules/visuals/native_skins.hpp"
 #include "client/modules/combat/fastshoot.hpp"
 #include "client/modules/combat/hit_feedback.hpp"
+#include "client/modules/combat/silent_state.hpp"
+#include "client/game/silent_runtime.hpp"
 #include "client/modules/visuals/chams.hpp"
 #include "client/modules/visuals/item_icons.hpp"
 #include "client/modules/movement/assist.hpp"
@@ -43,6 +45,7 @@ void log_line(const std::string& text) {
     file << GetTickCount64() << ' ' << text << '\n';
 }
 void save_status(const std::string& error = {}) {
+    const auto finite=[](float value){return std::isfinite(value)?value:0.f;};
     auto frame = std::atomic_load(&latest_frame);
     unsigned held_items=0;if(frame)for(const auto& entity:frame->entities)if(!entity.item.empty())++held_items;
     std::ofstream file(directory / L"internal-status.json");
@@ -50,10 +53,12 @@ void save_status(const std::string& error = {}) {
          << ",\"enabled\":" << (drawing_enabled.load()?"true":"false") << ",\"players\":" << (frame?frame->total:0) << ",\"decoded\":" << (frame?frame->entities.size():0)
          << ",\"failed\":" << (frame?frame->failed:0) << ",\"renderedLastFrame\":" << rendered_last_frame.load() << ",\"swapCalls\":" << swap_count.load()
          << ",\"heldItems\":"<<held_items<<",\"iconEntries\":"<<client_gui::items::registered()<<",\"worldMarkers\":"<<(frame?frame->markers.size():0)
+         << ",\"localItem\":\""<<(frame?frame->local_item:std::string{})<<"\""
          << ",\"aimingValid\":"<<(frame&&frame->aiming_valid?"true":"false")<<",\"aiming\":"<<(frame&&frame->aiming?"true":"false")
          << ",\"chamsEnabled\":"<<(client_gui::chams::enabled?"true":"false")<<",\"chamsCaptured\":"<<client_gui::chams::captured()<<",\"chamsBodyLists\":"<<(frame?frame->player_body_lists:0)<<",\"chamsArmorLists\":"<<(frame?frame->player_armor_lists:0)
          << ",\"f5Ready\":"<<(client_gui::perspective::ready.load()?"true":"false")<<",\"f5Sent\":"<<client_gui::perspective::sent.load()
          << ",\"skinEnabled\":"<<(client_gui::native_skins::enabled?"true":"false")<<",\"skinReady\":"<<(client_gui::native_skins::ready.load()?"true":"false")<<",\"skinBindings\":"<<client_gui::native_skins::bindings.load()<<",\"skinUploads\":"<<client_gui::native_skins::uploads.load()<<",\"skinRestores\":"<<client_gui::native_skins::restores.load()<<",\"skinMismatches\":"<<client_gui::native_skins::mismatches.load()<<",\"skinMaterialCount\":"<<(frame?frame->skin_textures.size():0)
+         << ",\"skinSignatureMatches\":"<<client_gui::native_skins::signature_matches.load()<<",\"skinSignatureScanned\":"<<client_gui::native_skins::signature_scanned.load()
          << ",\"fastShootEnabled\":"<<(client_gui::fastshoot::enabled?"true":"false")<<",\"fastShootActive\":"<<(client_gui::fastshoot::active.load()?"true":"false")<<",\"fastShootOriginalRate\":"<<client_gui::fastshoot::original_rate.load()<<",\"fastShootLocalRate\":"<<client_gui::fastshoot::local_rate.load()
          << ",\"chamsPasses\":"<<client_gui::chams::passes()<<",\"chamsFailed\":"<<(client_gui::chams::failed.load()?"true":"false")
          << ",\"translateCalls\":" << translate_count.load() << ",\"axis\":" << preferred_axis.load()
@@ -62,7 +67,15 @@ void save_status(const std::string& error = {}) {
          << ",\"lootSlots\":"<<client_gui::fastloot::available.load()<< ",\"lootClicks\":"<<client_gui::fastloot::sent.load()<< ",\"lootConfirmed\":"<<client_gui::fastloot::confirmed.load()<< ",\"lootFailed\":"<<client_gui::fastloot::failed.load()
          << ",\"hitSoundReady\":"<<(client_gui::hit_feedback::source_ready.load()?"true":"false")<< ",\"hitSoundsPlayed\":"<<client_gui::hit_feedback::played.load()
          << ",\"hitEvents\":"<<client_gui::hit_feedback::events.load()<<",\"hitSoundFailures\":"<<client_gui::hit_feedback::play_failures.load()
+         << ",\"hitSoundsActive\":"<<client_gui::hit_feedback::active_sounds()<<",\"hitSoundsCompleted\":"<<client_gui::hit_feedback::completed_sounds()
+         << ",\"silentState\":"<<int(client_gui::aim::silent::state.load())<<",\"silentCaptured\":"<<client_gui::aim::silent::captured.load()<<",\"silentRedirected\":"<<client_gui::aim::silent::redirected.load()<<",\"silentRejected\":"<<client_gui::aim::silent::rejected.load()<<",\"silentTarget\":"<<client_gui::aim::silent::target_id.load()<<",\"silentEncoderKlass\":"<<client_gui::aim::silent::encoder_klass.load()
+         << ",\"silentOriginalYaw\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_original.load()).yaw)<<",\"silentOriginalPitch\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_original.load()).pitch)
+         << ",\"silentCenterYaw\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_center.load()).yaw)<<",\"silentCenterPitch\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_center.load()).pitch)
+         << ",\"silentWrittenYaw\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_written.load()).yaw)<<",\"silentWrittenPitch\":"<<finite(client_gui::aim::silent::unpack(client_gui::aim::silent::last_written.load()).pitch)
+         << ",\"silentOriginalBits\":"<<client_gui::aim::silent::last_original.load()<<",\"silentCenterBits\":"<<client_gui::aim::silent::last_center.load()<<",\"silentFirstOriginalBits\":"<<client_gui::aim::silent::first_original.load()<<",\"silentFirstCenterBits\":"<<client_gui::aim::silent::first_center.load()<<",\"silentCameraTick\":"<<client_gui::aim::silent::camera_tick.load()<<",\"silentEnabled\":"<<(client_gui::aim::silent::enabled.load()?"true":"false")
+         << ",\"skinDirectRemap\":"<<(client_gui::native_skins::direct_remap.load()?"true":"false")
          << ",\"noRecoilEnabled\":"<<(client_gui::detail::no_recoil_on?"true":"false")<<",\"noRecoilReady\":"<<(client_gui::detail::recoil_ready.load()?"true":"false")
+         << ",\"noRecoilCurvesReady\":"<<(client_gui::detail::recoil_curve_ready.load()?"true":"false")<<",\"noRecoilCurveFrames\":"<<client_gui::detail::recoil_curve_frames.load()
          << ",\"ambienceTimePreset\":"<<client_gui::ambience::time_preset<<",\"ambienceTimeReady\":"<<(client_gui::ambience::time_ready.load()?"true":"false")
          << ",\"autoSprintActive\":"<<(client_gui::movement_assist::sprinting.load()?"true":"false")
          << ",\"timerActive\":"<<(client_gui::timer::active.load()?"true":"false")<< ",\"timerMultiplier\":"<<client_gui::timer::multiplier<<",\"timerEnabled\":"<<(client_gui::timer::enabled?"true":"false")
@@ -80,6 +93,7 @@ DWORD WINAPI worker(void*) {
         log_line("hooks enabled");
         ULONGLONG last_status = 0;
         while (!stop_requested.load()) {
+            silent_runtime::tick();
             std::string error;
             try { std::atomic_store(&latest_frame, sample()); }
             catch (const std::exception& e) { std::atomic_store(&latest_frame, std::shared_ptr<const Frame>{}); error = e.what(); }
@@ -87,12 +101,13 @@ DWORD WINAPI worker(void*) {
             Sleep(20);
         }
     } catch (const std::exception& e) { log_line(std::string("error: ") + e.what()); save_status(e.what()); }
-    latency::stop();drawing_enabled.store(false);
+    silent_runtime::stop();latency::stop();drawing_enabled.store(false);
     stop_requested.store(true);
     ULONGLONG gui_deadline = GetTickCount64() + 2000;
     while (client_gui::ready() && GetTickCount64() < gui_deadline) Sleep(10);
     client_gui::detach_input();
     remove_hooks();client_gui::fastloot::release();client_gui::screen_walk::release();update_game_effects(true);
+    client_gui::hit_feedback::shutdown();
     running.store(false); save_status("stopped"); log_line("stopped; DLL remains loaded until game exit");
     return 0;
 }

@@ -1,104 +1,44 @@
 {
-  "processId": 34680,
-  "processStartUtcTicks": "639312299092304526",
+  "processId": 27492,
+  "processStartUtcTicks": "639314580088711553",
   "status": "native-core-bound",
   "runtimeReady": false,
   "roles": {
     "hitMarkerKlass": {
-      "previousClass": "rustme/57094512584187",
+      "previousClass": "rustme/67867808636779",
       "candidates": [
         {
-          "name": "rustme/27131208016750",
+          "name": "rustme/67867808636779",
           "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/40694038213",
-          "score": 0.84,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/5059751231",
-          "score": 0.8085106382978723,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/689244185557965",
-          "score": 0.7555555555555555,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/6064546594",
-          "score": 0.75,
-          "evidence": "structure"
+          "evidence": "same-name"
         }
       ],
       "status": "unverified"
     },
     "timerKlass": {
-      "previousClass": "rustme/37710066637",
+      "previousClass": "rustme/735510166242335",
       "candidates": [
         {
-          "name": "rustme/175070530706",
+          "name": "rustme/735510166242335",
           "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/49547042501965",
-          "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/55011436218364",
-          "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/59971056874",
-          "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/601956720068613",
-          "score": 1.0,
-          "evidence": "structure"
+          "evidence": "same-name"
         }
       ],
       "status": "unverified"
     },
     "minecraftKlass": {
-      "previousClass": "rustme/3908504946",
+      "previousClass": "rustme/3347034401",
       "candidates": [
         {
-          "name": "rustme/4489442680",
-          "score": 0.9622641509433962,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/527635187133",
-          "score": 0.7209302325581395,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/83724183184535",
-          "score": 0.6133333333333333,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/21519992868",
-          "score": 0.5714285714285714,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/72469854599",
-          "score": 0.5309734513274337,
-          "evidence": "structure"
+          "name": "rustme/3347034401",
+          "score": 1.0,
+          "evidence": "same-name"
         }
       ],
       "status": "live-validated",
-      "resolvedClass": "rustme/4489442680",
+      "resolvedClass": "rustme/3347034401",
       "proof": "Unique runtime class reached from static root",
-      "object": "0x5c4700fd0"
+      "object": "0x5c2a78de8"
     },
     "arrayListKlass": {
       "previousClass": "java/util/ArrayList",
@@ -114,183 +54,103 @@
       "proof": "Unobfuscated JVM name and live class mirror"
     },
     "boundsKlass": {
-      "previousClass": "rustme/8967770633862",
+      "previousClass": "rustme/981780937082427",
       "candidates": [
         {
-          "name": "rustme/84642485584016",
+          "name": "rustme/981780937082427",
           "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/8548352518958",
-          "score": 0.6,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/55240253003824",
-          "score": 0.5454545454545454,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/4661832728848",
-          "score": 0.5,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/718507892975868",
-          "score": 0.5,
-          "evidence": "structure"
+          "evidence": "same-name"
         }
       ],
       "status": "live-validated",
-      "resolvedClass": "rustme/84642485584016",
+      "resolvedClass": "rustme/981780937082427",
       "proof": "Six finite native doubles reached from local player",
-      "object": "0x6efeac418",
+      "object": "0x637e9d2f0",
       "path": [
         {
-          "name": "jmb",
+          "name": "amb",
           "type": "Ljava/lang/Object;",
-          "offset": 208,
+          "offset": 192,
           "access": 4113,
           "flags": 0,
-          "owner": "rustme/4679380417844"
+          "owner": "rustme/40778242017668"
         },
         {
-          "name": "char",
+          "name": "assert",
           "type": "Ljava/lang/Object;",
-          "offset": 40,
+          "offset": 16,
           "access": 4097,
           "flags": 0,
-          "owner": "rustme/918122824388356"
+          "owner": "rustme/614355107607873"
         }
       ]
     },
     "renderManagerKlass": {
-      "previousClass": "rustme/843415305045297",
+      "previousClass": "rustme/8056484923",
       "candidates": [
         {
-          "name": "rustme/501277985529712",
-          "score": 0.9166666666666666,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/1520233198",
-          "score": 0.7,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/80305866149087",
-          "score": 0.7,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/9167265801969",
-          "score": 0.6896551724137931,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/59802827024074",
-          "score": 0.631578947368421,
-          "evidence": "structure"
+          "name": "rustme/8056484923",
+          "score": 1.0,
+          "evidence": "same-name"
         }
       ],
       "status": "live-validated",
-      "resolvedClass": "rustme/501277985529712",
+      "resolvedClass": "rustme/8056484923",
       "proof": "Unique reference path from validated Minecraft object",
-      "object": "0x5e2ce1bf8",
+      "object": "0x5e20b3968",
       "path": [
         {
-          "name": "HF",
+          "name": "vF",
           "type": "Ljava/lang/Object;",
-          "offset": 176,
+          "offset": 224,
           "access": 4113,
           "flags": 0,
-          "owner": "rustme/4489442680"
+          "owner": "rustme/3347034401"
         },
         {
-          "name": "void",
+          "name": "catch",
           "type": "Ljava/lang/Object;",
-          "offset": 108,
+          "offset": 168,
           "access": 4097,
           "flags": 0,
-          "owner": "rustme/95322531770759"
+          "owner": "rustme/504589455354633"
         }
       ]
     },
     "entityBaseKlass": {
-      "previousClass": "rustme/94211233029",
+      "previousClass": "rustme/530219556100934",
       "candidates": [
         {
-          "name": "rustme/307120327213",
-          "score": 0.9692307692307692,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/80654121319",
-          "score": 0.6153846153846154,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/374045515115",
-          "score": 0.6,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/8909290513",
-          "score": 0.5641025641025641,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/698073449404942",
-          "score": 0.5625,
-          "evidence": "structure"
+          "name": "rustme/530219556100934",
+          "score": 1.0,
+          "evidence": "same-name"
         }
       ],
       "status": "live-validated",
-      "resolvedClass": "rustme/307120327213",
+      "resolvedClass": "rustme/530219556100934",
       "proof": "Unique local-player reference inherits this class",
-      "object": "0x5c8bdf928",
+      "object": "0x62c000068",
       "path": [
         {
-          "name": "AF",
+          "name": "CF",
           "type": "Ljava/lang/Object;",
-          "offset": 184,
+          "offset": 128,
           "access": 1,
           "flags": 0
         }
       ]
     },
     "cameraKlass": {
-      "previousClass": "rustme/8697223129",
+      "previousClass": "rustme/8663680785046",
       "candidates": [
         {
-          "name": "rustme/4814614526",
+          "name": "rustme/8663680785046",
           "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/26149940785",
-          "score": 0.6666666666666666,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/54388491859034",
-          "score": 0.625,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/4986259712962",
-          "score": 0.5806451612903226,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/200188605980",
-          "score": 0.5714285714285714,
-          "evidence": "structure"
+          "evidence": "same-name"
         }
       ],
       "status": "live-validated",
-      "resolvedClass": "rustme/4814614526",
+      "resolvedClass": "rustme/8663680785046",
       "proof": "Unique finite projection and view matrices in direct float buffers"
     },
     "directFloatBufferKlass": {
@@ -411,37 +271,52 @@
       "proof": "Unobfuscated JVM name and live class mirror"
     },
     "guiContainerKlass": {
-      "previousClass": "rustme/32974658123999",
+      "previousClass": "rustme/928056205390",
       "candidates": [
         {
-          "name": "rustme/12231978600",
+          "name": "rustme/928056205390",
           "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/13087670023",
-          "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/13844542191",
-          "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/19305739058",
-          "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/19496709157",
-          "score": 1.0,
-          "evidence": "structure"
+          "evidence": "same-name"
         }
       ],
       "status": "live-validated",
-      "resolvedClass": "rustme/52370797101",
-      "proof": "Inventory semantic class and matching inheritance depth"
+      "resolvedClass": "rustme/928056205390",
+      "proof": "Stable class name and matching inheritance"
+    },
+    "fireHolderKlass": {
+      "previousClass": "rustme/765082594438826",
+      "candidates": [
+        {
+          "name": "rustme/765082594438826",
+          "score": 1.0,
+          "evidence": "same-name"
+        }
+      ],
+      "status": "unverified"
+    },
+    "fireProfileKlass": {
+      "previousClass": "ru/rustme/network/gun/FireProfilePacketData",
+      "candidates": [
+        {
+          "name": "ru/rustme/network/gun/FireProfilePacketData",
+          "score": 1.0,
+          "evidence": "same-name"
+        }
+      ],
+      "status": "live-validated",
+      "resolvedClass": "ru/rustme/network/gun/FireProfilePacketData",
+      "proof": "Unobfuscated JVM name and live class mirror"
+    },
+    "itemStackKlass": {
+      "previousClass": "rustme/7134125617",
+      "candidates": [
+        {
+          "name": "rustme/7134125617",
+          "score": 1.0,
+          "evidence": "same-name"
+        }
+      ],
+      "status": "unverified"
     },
     "nbtMapKlass": {
       "previousClass": "it/unimi/dsi/fastutil/objects/Object2ObjectOpenHashMap",
@@ -455,6 +330,17 @@
       "status": "live-validated",
       "resolvedClass": "it/unimi/dsi/fastutil/objects/Object2ObjectOpenHashMap",
       "proof": "Unobfuscated JVM name and live class mirror"
+    },
+    "nbtStringKlass": {
+      "previousClass": "rustme/8538215290",
+      "candidates": [
+        {
+          "name": "rustme/8538215290",
+          "score": 1.0,
+          "evidence": "same-name"
+        }
+      ],
+      "status": "unverified"
     },
     "generalSettingsKlass": {
       "previousClass": "ru/rustme/settings/data/GeneralSettingsCategory",
@@ -548,205 +434,198 @@
       "proof": "Unobfuscated JVM name and live class mirror"
     },
     "layoutRootKlass": {
-      "previousClass": "rustme/7031732989868",
+      "previousClass": "rustme/2597433953050",
       "candidates": [
         {
-          "name": "rustme/6794643425",
+          "name": "rustme/2597433953050",
           "score": 1.0,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/622639308805765",
-          "score": 0.8421052631578947,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/8092323310900",
-          "score": 0.6111111111111112,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/458507328096762",
-          "score": 0.5882352941176471,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/5436974527533",
-          "score": 0.5833333333333334,
-          "evidence": "structure"
+          "evidence": "same-name"
         }
       ],
       "status": "live-validated",
-      "resolvedClass": "rustme/6794643425",
+      "resolvedClass": "rustme/2597433953050",
       "proof": "Unique live static reference chain",
       "path": [
         {
-          "name": "tsc",
+          "name": "usc",
           "type": "Ljava/lang/Object;",
-          "offset": 120,
+          "offset": 128,
           "access": 9,
           "flags": 0
         }
       ]
     },
     "layoutRootOwnerKlass": {
-      "previousClass": "rustme/415591858716",
+      "previousClass": "rustme/54318763426211",
       "candidates": [
         {
-          "name": "rustme/8909290513",
-          "score": 0.96,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/374045515115",
-          "score": 0.6194690265486725,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/698073449404942",
-          "score": 0.6075949367088608,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/307120327213",
-          "score": 0.584070796460177,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/5976524274",
-          "score": 0.5569620253164557,
-          "evidence": "structure"
+          "name": "rustme/54318763426211",
+          "score": 1.0,
+          "evidence": "same-name"
         }
       ],
       "status": "live-validated",
-      "resolvedClass": "rustme/8909290513",
+      "resolvedClass": "rustme/54318763426211",
       "proof": "Static root value has expected runtime class",
-      "object": "0x5e2ccce28",
+      "object": "0x5e20b36e8",
       "path": [
         {
-          "name": "CV",
+          "name": "EV",
           "type": "Ljava/lang/Object;",
-          "offset": 208,
+          "offset": 176,
           "access": 17,
           "flags": 0
         }
       ]
     },
     "worldBaseKlass": {
-      "previousClass": "rustme/92189183830000",
+      "previousClass": "rustme/463711962070644",
       "candidates": [
         {
-          "name": "rustme/57664149528",
+          "name": "rustme/463711962070644",
+          "score": 1.0,
+          "evidence": "same-name"
+        }
+      ],
+      "status": "live-validated",
+      "resolvedClass": "rustme/463711962070644",
+      "proof": "World player list contains local player and only entity instances",
+      "object": "0x62c034008",
+      "path": [
+        {
+          "name": "amb",
+          "type": "Ljava/lang/Object;",
+          "offset": 192,
+          "access": 4113,
+          "flags": 0,
+          "owner": "rustme/40778242017668"
+        },
+        {
+          "name": "boolean",
+          "type": "Ljava/lang/Object;",
+          "offset": 28,
+          "access": 4097,
+          "flags": 0,
+          "owner": "rustme/614355107607873"
+        }
+      ]
+    },
+    "skinLoaderKlass": {
+      "previousClass": "rustme/473295667237",
+      "candidates": [
+        {
+          "name": "rustme/473295667237",
+          "score": 1.0,
+          "evidence": "same-name"
+        }
+      ],
+      "status": "unverified"
+    },
+    "guiScreenKlass": {
+      "previousClass": "rustme/92933904796",
+      "candidates": [
+        {
+          "name": "rustme/92933904796",
+          "score": 1.0,
+          "evidence": "same-name"
+        }
+      ],
+      "status": "live-validated",
+      "resolvedClass": "rustme/92933904796",
+      "proof": "Stable class name and matching inheritance"
+    },
+    "skinModelKlass": {
+      "previousClass": "rustme/237930257545614",
+      "candidates": [
+        {
+          "name": "rustme/37222164950285",
+          "score": 0.9333333333333333,
+          "evidence": "structure"
+        },
+        {
+          "name": "rustme/365638458928",
           "score": 0.9230769230769231,
           "evidence": "structure"
         },
         {
-          "name": "rustme/2251672026",
-          "score": 0.8571428571428571,
+          "name": "rustme/553844435221",
+          "score": 0.9230769230769231,
           "evidence": "structure"
         },
         {
-          "name": "rustme/670982002830726",
-          "score": 0.8333333333333334,
+          "name": "rustme/7068849918",
+          "score": 0.9230769230769231,
           "evidence": "structure"
         },
         {
-          "name": "rustme/8745754889343",
-          "score": 0.8333333333333334,
-          "evidence": "structure"
-        },
-        {
-          "name": "rustme/9624946718895",
-          "score": 0.8333333333333334,
+          "name": "rustme/75642095216034",
+          "score": 0.9230769230769231,
           "evidence": "structure"
         }
       ],
-      "status": "live-validated",
-      "resolvedClass": "rustme/57664149528",
-      "proof": "World player list contains local player and only entity instances",
-      "object": "0x5c8bdf678",
-      "path": [
-        {
-          "name": "jmb",
-          "type": "Ljava/lang/Object;",
-          "offset": 208,
-          "access": 4113,
-          "flags": 0,
-          "owner": "rustme/4679380417844"
-        },
-        {
-          "name": "abstract",
-          "type": "Ljava/lang/Object;",
-          "offset": 12,
-          "access": 4097,
-          "flags": 0,
-          "owner": "rustme/918122824388356"
-        }
-      ]
+      "status": "unverified"
     },
-    "hitOwnerKlass": {
-      "previousClass": "rustme/1730308181",
+    "nbtCompoundKlass": {
+      "previousClass": "rustme/3890736065",
       "candidates": [
         {
-          "name": "rustme/1085753616157",
+          "name": "rustme/1338884037",
           "score": 1.0,
           "evidence": "structure"
         },
         {
-          "name": "rustme/10909434893",
+          "name": "rustme/2727884468061",
           "score": 1.0,
           "evidence": "structure"
         },
         {
-          "name": "rustme/11183028270940",
+          "name": "rustme/49499213123226",
           "score": 1.0,
           "evidence": "structure"
         },
         {
-          "name": "rustme/120261027753",
+          "name": "rustme/5795258182",
           "score": 1.0,
           "evidence": "structure"
         },
         {
-          "name": "rustme/1230710014057",
+          "name": "rustme/62032577654539",
           "score": 1.0,
           "evidence": "structure"
         }
       ],
       "status": "unverified"
     },
-    "guiScreenKlass": {
-      "previousClass": "rustme/1298750100",
+    "hitOwnerKlass": {
+      "previousClass": "rustme/1983485270328",
       "candidates": [
         {
-          "name": "rustme/13147548946",
+          "name": "rustme/1090612324339",
           "score": 1.0,
           "evidence": "structure"
         },
         {
-          "name": "rustme/1991802884391",
+          "name": "rustme/111296373310",
           "score": 1.0,
           "evidence": "structure"
         },
         {
-          "name": "rustme/25044335826",
+          "name": "rustme/11155867968",
           "score": 1.0,
           "evidence": "structure"
         },
         {
-          "name": "rustme/3024920289",
+          "name": "rustme/11651114943",
           "score": 1.0,
           "evidence": "structure"
         },
         {
-          "name": "rustme/3428031525",
+          "name": "rustme/118438195984",
           "score": 1.0,
           "evidence": "structure"
         }
       ],
-      "status": "live-validated",
-      "resolvedClass": "rustme/398560703256187",
-      "proof": "Inventory semantic class and matching inheritance depth"
+      "status": "unverified"
     }
   },
   "decoders": {
@@ -755,12 +634,12 @@
       "axisAssignment": "validated-render-adaptive-basis",
       "fields": [
         {
-          "name": "break",
+          "name": "assert",
           "type": "D",
-          "offset": 48,
+          "offset": 16,
           "access": 17,
           "flags": 0,
-          "sampledValue": -2399.558520741792,
+          "sampledValue": 3219.7455931170775,
           "codec": {
             "storage": "jvm-primitive",
             "format": "<d",
@@ -768,12 +647,12 @@
           }
         },
         {
-          "name": "boolean",
+          "name": "abstract",
           "type": "D",
           "offset": 24,
           "access": 17,
           "flags": 0,
-          "sampledValue": 138.79673560066868,
+          "sampledValue": 116.0,
           "codec": {
             "storage": "jvm-primitive",
             "format": "<d",
@@ -783,36 +662,10 @@
         {
           "name": "byte",
           "type": "D",
-          "offset": 16,
-          "access": 17,
-          "flags": 0,
-          "sampledValue": 1920.7098291567024,
-          "codec": {
-            "storage": "jvm-primitive",
-            "format": "<d",
-            "semanticDecoder": "unverified"
-          }
-        },
-        {
-          "name": "assert",
-          "type": "D",
-          "offset": 40,
-          "access": 17,
-          "flags": 0,
-          "sampledValue": -2398.9585207179503,
-          "codec": {
-            "storage": "jvm-primitive",
-            "format": "<d",
-            "semanticDecoder": "unverified"
-          }
-        },
-        {
-          "name": "abstract",
-          "type": "D",
           "offset": 32,
           "access": 17,
           "flags": 0,
-          "sampledValue": 140.59673555298497,
+          "sampledValue": -549.5281433740791,
           "codec": {
             "storage": "jvm-primitive",
             "format": "<d",
@@ -825,7 +678,33 @@
           "offset": 56,
           "access": 17,
           "flags": 0,
-          "sampledValue": 1921.3098291805447,
+          "sampledValue": 3220.3455931409194,
+          "codec": {
+            "storage": "jvm-primitive",
+            "format": "<d",
+            "semanticDecoder": "unverified"
+          }
+        },
+        {
+          "name": "boolean",
+          "type": "D",
+          "offset": 48,
+          "access": 17,
+          "flags": 0,
+          "sampledValue": 117.79999995231628,
+          "codec": {
+            "storage": "jvm-primitive",
+            "format": "<d",
+            "semanticDecoder": "unverified"
+          }
+        },
+        {
+          "name": "break",
+          "type": "D",
+          "offset": 40,
+          "access": 17,
+          "flags": 0,
+          "sampledValue": -548.9281433502373,
           "codec": {
             "storage": "jvm-primitive",
             "format": "<d",
@@ -841,47 +720,20 @@
     "camera": {
       "storage": "native-float-matrices",
       "buffers": {
-        "view": [
-          {
-            "name": "kL",
-            "type": "Ljava/lang/Object;",
-            "offset": 124,
-            "access": 25,
-            "flags": 0,
-            "values": [
-              -0.9935697317123413,
-              -0.037160225212574005,
-              0.10695045441389084,
-              0.0,
-              0.0,
-              0.9446061253547668,
-              0.32820597290992737,
-              0.0,
-              -0.11322227120399475,
-              0.3260955214500427,
-              -0.9385320544242859,
-              0.0,
-              0.0,
-              -1.5302618741989136,
-              -0.48169368505477905,
-              1.0
-            ]
-          }
-        ],
         "projection": [
           {
-            "name": "nL",
+            "name": "dL",
             "type": "Ljava/lang/Object;",
-            "offset": 128,
+            "offset": 120,
             "access": 25,
             "flags": 0,
             "values": [
-              0.4434393346309662,
+              0.5094430446624756,
               0.0,
               0.0,
               0.0,
               0.0,
-              0.7883365750312805,
+              0.9056764841079712,
               0.0,
               0.0,
               0.0,
@@ -892,6 +744,33 @@
               0.0,
               -0.10002056509256363,
               0.0
+            ]
+          }
+        ],
+        "view": [
+          {
+            "name": "cL",
+            "type": "Ljava/lang/Object;",
+            "offset": 116,
+            "access": 25,
+            "flags": 0,
+            "values": [
+              0.04750007018446922,
+              -0.1654946208000183,
+              0.9850661158561707,
+              0.0,
+              0.0,
+              0.9861792325973511,
+              0.1656816303730011,
+              0.0,
+              -0.9988712668418884,
+              -0.00786988902837038,
+              0.04684358090162277,
+              0.0,
+              0.0,
+              -1.597610354423523,
+              -0.21840424835681915,
+              1.0
             ]
           }
         ]
@@ -905,39 +784,15 @@
           "offset": 16,
           "access": 1,
           "flags": 0,
-          "value": -2398.8116065249146
+          "value": 3220.0986516837615
         },
         {
-          "name": "enum",
-          "type": "D",
-          "offset": 24,
-          "access": 1,
-          "flags": 0,
-          "value": 138.12129403535542
-        },
-        {
-          "name": "boolean",
-          "type": "D",
-          "offset": 48,
-          "access": 1,
-          "flags": 0,
-          "value": 1920.5860134409852
-        },
-        {
-          "name": "do",
-          "type": "D",
-          "offset": 64,
-          "access": 1,
-          "flags": 0,
-          "value": -2398.8116065249146
-        },
-        {
-          "name": "byte",
+          "name": "double",
           "type": "D",
           "offset": 32,
           "access": 1,
           "flags": 0,
-          "value": 138.12129403535542
+          "value": 116.0
         },
         {
           "name": "continue",
@@ -945,7 +800,31 @@
           "offset": 56,
           "access": 1,
           "flags": 0,
-          "value": 1920.5860134409852
+          "value": -549.1673671430991
+        },
+        {
+          "name": "extends",
+          "type": "D",
+          "offset": 24,
+          "access": 1,
+          "flags": 0,
+          "value": 3220.0986516837615
+        },
+        {
+          "name": "false",
+          "type": "D",
+          "offset": 40,
+          "access": 1,
+          "flags": 0,
+          "value": 116.0
+        },
+        {
+          "name": "case",
+          "type": "D",
+          "offset": 64,
+          "access": 1,
+          "flags": 0,
+          "value": -549.1673671430991
         }
       ]
     }
@@ -954,55 +833,61 @@
     "hitMarkerKlass",
     "timerKlass",
     "guiContainerKlass",
-    "hitOwnerKlass",
+    "fireHolderKlass",
+    "itemStackKlass",
+    "nbtStringKlass",
+    "skinLoaderKlass",
     "guiScreenKlass",
+    "skinModelKlass",
+    "nbtCompoundKlass",
+    "hitOwnerKlass",
     "Semantic field aliases for client modules",
     "Coordinate axis and encoded-number semantics"
   ],
   "sourcePublicationAllowed": true,
-  "localPlayerClass": "rustme/4679380417844",
-  "localPlayerObject": "0x5c8bdf928",
+  "localPlayerClass": "rustme/40778242017668",
+  "localPlayerObject": "0x62c000068",
   "worldCandidates": [
     {
-      "object": "0x5c8bdf678",
-      "type": "rustme/57664149528",
+      "object": "0x62c034008",
+      "type": "rustme/463711962070644",
       "path": [
         {
-          "name": "jmb",
+          "name": "amb",
           "type": "Ljava/lang/Object;",
-          "offset": 208,
+          "offset": 192,
           "access": 4113,
           "flags": 0,
-          "owner": "rustme/4679380417844"
+          "owner": "rustme/40778242017668"
         },
         {
-          "name": "abstract",
+          "name": "boolean",
           "type": "Ljava/lang/Object;",
-          "offset": 12,
+          "offset": 28,
           "access": 4097,
           "flags": 0,
-          "owner": "rustme/918122824388356"
+          "owner": "rustme/614355107607873"
         }
       ],
       "field": {
-        "name": "Nmc",
+        "name": "xmc",
         "type": "Ljava/lang/Object;",
-        "offset": 72,
+        "offset": 100,
         "access": 17,
         "flags": 0
       },
-      "count": 1
+      "count": 2
     }
   ],
   "worldPlayerList": {
-    "name": "Nmc",
+    "name": "xmc",
     "type": "Ljava/lang/Object;",
-    "offset": 72,
+    "offset": 100,
     "access": 17,
     "flags": 0,
-    "count": 1
+    "count": 2
   },
-  "validatedRoleCount": 26,
+  "validatedRoleCount": 27,
   "screenPath": [
     {
       "offset": 0

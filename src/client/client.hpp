@@ -29,6 +29,7 @@ struct Frame {
     std::array<double,16> projection_matrix{};
     std::array<int,4> viewport{};
     Address world{};
+    std::string local_item;
     bool camera_valid{};
     bool aiming{},aiming_valid{};
     client_gui::display::Data hud;

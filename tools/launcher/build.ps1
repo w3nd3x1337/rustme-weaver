@@ -15,7 +15,17 @@ for ($attempt = 0; $attempt -lt 10 -and -not $replaced; $attempt++) {
         $replaced = $true
     } catch {
         if ($attempt -eq 9) {
-            throw ('Не удалось заменить WeaverLoader.exe: файл занят. Закрой запущенный WeaverLoader и повтори. ' + $_.Exception.Message)
+            $archive = Join-Path $PSScriptRoot 'previous'
+            [IO.Directory]::CreateDirectory($archive) | Out-Null
+            $previous = Join-Path $archive ('WeaverLoader-' + [DateTime]::UtcNow.Ticks + '.exe')
+            try {
+                Move-Item -LiteralPath $output -Destination $previous -ErrorAction Stop
+                try { Move-Item -LiteralPath $temporary -Destination $output -ErrorAction Stop }
+                catch { Move-Item -LiteralPath $previous -Destination $output -ErrorAction Stop; throw }
+                $replaced = $true
+            } catch {
+                throw ('Не удалось обновить открытый WeaverLoader. Закрой его окно и повтори сборку. ' + $_.Exception.Message)
+            }
         }
         Start-Sleep -Milliseconds 300
     }

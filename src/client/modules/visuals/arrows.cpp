@@ -4,6 +4,7 @@
 #include "client/render/renderer.hpp"
 #include "client/ui/Menu/guiState.hpp"
 #include "client/render/assets.hpp"
+#include "util/color/themeUtil.hpp"
 #include <wincodec.h>
 #include <wrl/client.h>
 #include <cmath>
@@ -28,6 +29,7 @@ ArrowTarget world_direction(const std::array<double,16>& matrix,double x,double 
 }
 bool tracer_endpoint(const ArrowTarget& target,ImVec2 display,ImVec2& end){if(display.x<=16||display.y<=16)return false;if(target.projected&&std::isfinite(target.screen_x)&&std::isfinite(target.screen_y)){end={target.screen_x,target.screen_y};return true;}float length=std::hypot(target.x,target.z);if(!std::isfinite(length)||length<.001f)return false;float dx=target.x/length,dy=target.z/length;float k=std::min(std::abs(dx)>.00001f?(display.x*.5f-8)/std::abs(dx):1e30f,std::abs(dy)>.00001f?(display.y*.5f-8)/std::abs(dy):1e30f);end={display.x*.5f+dx*k,display.y*.5f+dy*k};return true;}
 unsigned draw_arrows(const std::vector<ArrowTarget>& targets) {
+ const ImU32 blue=weaver::theme::p().accent.u32();
  using namespace detail;if(!arrows)return 0;ImVec2 display=ImGui::GetIO().DisplaySize,center{display.x/2,display.y/2};float radius=std::min(arrow_radius,std::min(display.x,display.y)/2-arrow_size*1.4f-4);if(arrow_mode==0&&(radius<1||!load_arrow()))return 0;auto* draw=client_gui::draw_layer(client_gui::Layer::Arrows);unsigned count=0;
  for(const auto& target:targets){if(arrow_mode==1){ImVec2 end;if(tracer_endpoint(target,display,end)){draw->AddLine(center,end,blue,tracer_width);++count;}continue;}float length=std::hypot(target.x,target.z);if(!std::isfinite(length)||length<.001f)continue;ImVec2 forward{target.x/length,target.z/length},right{-forward.y,forward.x},origin{center.x+forward.x*radius,center.y+forward.y*radius};float half=arrow_size*1.4f;auto corner=[&](float x,float y){return ImVec2{origin.x+right.x*x-forward.x*y,origin.y+right.y*x-forward.y*y};};draw->AddImageQuad((ImTextureID)(uintptr_t)arrow_texture,corner(-half,-half),corner(half,-half),corner(half,half),corner(-half,half),{0,0},{1,0},{1,1},{0,1},blue);++count;}
  return count;

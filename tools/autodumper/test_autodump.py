@@ -15,11 +15,19 @@ spec.loader.exec_module(module)
 class AutoDumpTests(unittest.TestCase):
     def test_missing_class_refreshes_cache_before_rejecting_layout(self):
         stale={'names':[]}; fresh={'names':['rustme/root']}; target=Path('confirmed.json')
-        with mock.patch.object(module,'try_previous_layout',side_effect=[module.MissingRole('root'),target]) as verify:
+        with mock.patch.object(module,'PROJECT',Path('__missing_project_fixture__')),mock.patch.object(module,'BINDING',Path('__missing_binding_fixture__')),mock.patch.object(module,'try_previous_layout',side_effect=[module.MissingRole('root'),target]) as verify:
             refresh=mock.Mock(return_value=fresh)
             path,cache=module.verify_or_refresh(stale,Path('.'),refresh)
             self.assertEqual(path,target);self.assertIs(cache,fresh)
             refresh.assert_called_once();self.assertEqual(verify.call_count,2)
+
+    def test_fresh_scan_is_not_repeated_when_old_classes_are_gone(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            (Path(temporary)/'fielddump-classes.json').write_text('{}')
+            with mock.patch.object(module,'BINDING',Path(temporary)),mock.patch.object(module,'try_previous_layout',side_effect=module.MissingRole('renamed')):
+                refresh=mock.Mock()
+                with self.assertRaises(module.MissingRole):module.verify_or_refresh({},Path(temporary),refresh)
+                refresh.assert_not_called()
 
     def test_changed_offsets_do_not_refresh_class_cache(self):
         with mock.patch.object(module,'try_previous_layout',side_effect=module.LayoutMismatch('offset changed')):

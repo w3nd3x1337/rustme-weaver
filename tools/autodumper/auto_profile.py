@@ -110,9 +110,24 @@ class LiveGraph:
                 candidates = found if candidates is None else candidates & found
             if candidates and len(candidates)==1:
                 self.name_slot = candidates.pop()
+            self.learn_primitive_arrays()
         except BaseException:
             self.memory.close()
             raise
+
+    def learn_primitive_arrays(self):
+        learned=set()
+        for name,schema in self.schemas.items():
+            fields=[f for f in schema['fields'] if f['access']&8 and f['type'] in ('[I','[F','[D','[J','[B','[S','[C','[Z') and f['type'] not in learned]
+            if not fields:continue
+            try:
+                mirror=self.mirror(name)
+                for field in fields:
+                    obj=self.number(mirror+field['offset'])<<3
+                    if not obj:continue
+                    klass=self.number(obj+8)<<3
+                    self.names[klass]=field['type'];learned.add(field['type'])
+            except (OSError,ValueError):continue
 
     def number(self, address, fmt='<I'):
         return struct.unpack(fmt, self.memory.read(address, struct.calcsize(fmt)))[0]
@@ -191,11 +206,11 @@ class LiveGraph:
             except (OSError, ValueError, struct.error):
                 continue
 
-    def paths(self, obj, target, depth=2):
+    def paths(self, obj, target, depth=2, limit=500):
         queue = collections.deque([(obj, [])])
         visited = set()
         matches = []
-        while queue and len(visited) < 500:
+        while queue and len(visited) < limit:
             value, path = queue.popleft()
             if value in visited:
                 continue
@@ -205,10 +220,37 @@ class LiveGraph:
                 continue
             if len(path) >= depth:
                 continue
+            name=self.name(value)
+            if name in ('java/util/HashMap','java/util/LinkedHashMap','java/util/concurrent/ConcurrentHashMap','it/unimi/dsi/fastutil/objects/Object2ObjectOpenHashMap'):
+                for child in self.map_values(value):
+                    queue.append((child,path+[dict(kind='map-value',offset=0xffff0,object=child,owner=name)]))
             for field, child, name in self.references(value):
-                if name.startswith(('rustme/','ru/rustme/')) or name==target:
+                if name.startswith(('rustme/','ru/rustme/')) or name==target or name in ('java/util/HashMap','java/util/LinkedHashMap','java/util/concurrent/ConcurrentHashMap','java/util/Collections$SynchronizedMap','java/util/Collections$UnmodifiableMap','it/unimi/dsi/fastutil/objects/Object2ObjectOpenHashMap','kotlin/SynchronizedLazyImpl','kotlin/UnsafeLazyImpl','kotlin/SafePublicationLazyImpl','java/util/concurrent/atomic/AtomicReference','java/util/Optional','java/lang/ref/WeakReference','java/lang/ref/SoftReference'):
                     queue.append((child, path + [dict(field, owner=self.name(value))]))
         return matches
+
+    def map_values(self,obj):
+        def ref(obj,key):
+            f=next(f for f in self.fields(self.name(obj)) if f['name']==key and not f['access']&8)
+            return self.number(obj+f['offset'])<<3
+        try:
+            if self.name(obj)=='it/unimi/dsi/fastutil/objects/Object2ObjectOpenHashMap':
+                array=ref(obj,'value');count=self.number(array+12)
+                if count>8192:return []
+                return [v for i in range(count) if (v:=self.number(array+16+i*4)<<3)]
+            table=ref(obj,'table')
+            if not table:return []
+            count=self.number(table+12)
+            if count>8192:return []
+            result=[]
+            for i in range(count):
+                node=self.number(table+16+i*4)<<3;seen=set()
+                while node and node not in seen and len(seen)<64:
+                    seen.add(node);child=ref(node,'val' if self.name(obj)=='java/util/concurrent/ConcurrentHashMap' else 'value')
+                    if child:result.append(child)
+                    node=ref(node,'next')
+            return result
+        except (ValueError,OSError,StopIteration):return []
 
     def array_list(self, obj):
         if self.name(obj) != 'java/util/ArrayList':
@@ -224,6 +266,14 @@ class LiveGraph:
 
 def discover(snapshot, cache, previous, session):
     roles = rank_roles(previous, snapshot['classes'], session)
+    reference=Path(__file__).with_name('reference')/'roles.json'
+    if reference.exists():
+        baseline=json.loads(reference.read_text(encoding='utf-8-sig'))
+        for role,value in rank_roles(baseline['classes'],snapshot['classes'],baseline['session']).items():
+            existing=roles.get(role,{}).get('candidates',[])
+            incoming=value.get('candidates',[])
+            if not existing or incoming and incoming[0]['score']>existing[0]['score']:
+                roles[role]=value
     result = {'processId': snapshot['processId'], 'processStartUtcTicks': snapshot['processStartUtcTicks'],
               'status': 'analysis-incomplete', 'runtimeReady': False, 'roles': roles,
               'decoders': {}, 'missing': [], 'sourcePublicationAllowed': False}
@@ -264,7 +314,7 @@ def discover(snapshot, cache, previous, session):
         accept('layoutRootOwnerKlass', owner, 'Static root value has expected runtime class', owner_obj, [child])
         accept('minecraftKlass', minecraft, 'Unique runtime class reached from static root', mc)
 
-        for role in ('renderManagerKlass', 'boundsKlass'):
+        for role in ('renderManagerKlass',):
             target = confident_candidate(roles.get(role, {}), .90, .10)
             if not target:
                 continue

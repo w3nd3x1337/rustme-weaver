@@ -2,6 +2,7 @@
 #include "client/modules/combat/fastshoot.hpp"
 #include "client/modules/combat/hit_notification.hpp"
 #include "client/modules/combat/hit_feedback.hpp"
+#include "client/modules/combat/silent_state.hpp"
 #include "client/modules/combat/friends.hpp"
 #include <iomanip>
 #include "client/modules/visuals/world_esp.hpp"
@@ -28,8 +29,34 @@
 #include "client/modules/visuals/particles.hpp"
 #include "client/modules/misc/fastloot.hpp"
 #include "client/modules/movement/timer.hpp"
+#include "client/ui/Menu/weaverAdapter.hpp"
+#include <stdexcept>
 
 namespace client_gui::detail {
+namespace {
+std::filesystem::path named_path(const std::string& name){
+ if(config_file.empty()||name.empty()||name.size()>80||name=="."||name==".."||name.find_first_of("\\/:*?\"<>|")!=std::string::npos||name.back()=='.'||name.back()==' ')throw std::runtime_error("Некорректное имя конфига");
+ for(unsigned char c:name)if(c<32)throw std::runtime_error("Некорректное имя конфига");
+ return config_file.parent_path()/L"configs"/(std::filesystem::u8path(name).wstring()+L".cfg");
+}
+struct ConfigPathScope{std::filesystem::path saved=config_file;~ConfigPathScope(){config_file=saved;}};
+}
+std::vector<std::string> named_configs(){
+ std::vector<std::string> names;if(config_file.empty())return names;
+ std::error_code error;auto folder=config_file.parent_path()/L"configs";
+ for(std::filesystem::directory_iterator it(folder,error),end;!error&&it!=end;it.increment(error))if(it->is_regular_file()&&it->path().extension()==L".cfg")names.push_back(it->path().stem().u8string());
+ std::sort(names.begin(),names.end());return names;
+}
+bool save_named_config(const std::string& name,std::string& error){
+ try{auto path=named_path(name);std::filesystem::create_directories(path.parent_path());ConfigPathScope scope;config_file=path;save_config();
+  if(!std::filesystem::exists(path)||!std::filesystem::file_size(path))throw std::runtime_error("Не удалось записать конфиг");error.clear();return true;
+ }catch(const std::exception& e){error=e.what();return false;}
+}
+bool load_named_config(const std::string& name,std::string& error){
+ try{auto path=named_path(name);if(!std::filesystem::is_regular_file(path))throw std::runtime_error("Конфиг не найден");
+  {ConfigPathScope scope;config_file=path;load_config();}weaver_ui::initialize();save_config();error.clear();return true;
+ }catch(const std::exception& e){error=e.what();return false;}
+}
 void save_config() {
     if (config_file.empty()) return;
     std::ofstream file(config_file);
@@ -46,6 +73,7 @@ void save_config() {
     for(int size:hud_sizes)file<<size<<' ';file<<screen_walk_on<<' '<<screen_walk_only_gui<<' '<<aim_predict<<' '<<aim_predict_mode<<' '<<aim_predict_ms<<'\n';
     file<<no_recoil_on<<' '<<fullbright_on<<'\n';
     file<<"WEAVER_AIM_V1 "<<aim_priority<<' '<<aim_multipoints<<'\n';
+    file<<"WEAVER_SILENT_V1 "<<client_gui::aim::silent::enabled<<'\n';
     file<<"WEAVER_MENU_BLUR_V1 "<<menu_blur<<'\n';
     file<<"WEAVER_WORLDESP_ITEMS_V1 "<<client_gui::world_esp::items<<'\n';
     {namespace w=client_gui::world_esp;file<<"WEAVER_WORLDESP_V1 "<<module_keys[25]<<' '<<w::enabled<<' '<<w::corpses<<' '<<w::bags<<' '<<w::cupboards<<' '<<w::chests<<' '<<w::distance<<'\n';}
@@ -81,6 +109,7 @@ void load_config() {
     if (key < -2 || key > 255 || key == VK_INSERT || key == VK_RSHIFT || !std::isfinite(width)) return;
     for (float value : color) if (!std::isfinite(value) || value < 0 || value > 1) return;
     binding = key; enabled->store(esp); hud = show_hud; array_list = show_list;
+    client_gui::aim::silent::set_enabled(false);
     esp_corners=false;
     line_width = std::clamp(width, 1.0f, 4.0f);
     std::copy(std::begin(color), std::end(color), esp_color);
@@ -168,6 +197,7 @@ void load_config() {
             }
         }
         else if(tail=="WEAVER_AIM_V1"){int priority=1;bool multipoints=true;if(file>>priority>>multipoints){aim_priority=std::clamp(priority,0,2);aim_multipoints=multipoints;}}
+        else if(tail=="WEAVER_SILENT_V1"){bool on=false;if(file>>on)client_gui::aim::silent::set_enabled(on);}
         else if(tail=="WEAVER_MENU_BLUR_V1"){float value=.3f;if(file>>value&&std::isfinite(value))menu_blur=std::clamp(value,0.f,1.f);}
         else if(tail=="WEAVER_WORLDESP_ITEMS_V1"){file>>client_gui::world_esp::items;}
         else if(tail=="WEAVER_WORLDESP_V1"){namespace w=client_gui::world_esp;int key=0;bool on=false,c=true,b=true,t=true,ch=true;float d=150;if(file>>key>>on>>c>>b>>t>>ch>>d&&key>=-2&&key<255&&std::isfinite(d)){module_keys[25]=key;w::enabled=on;w::corpses=c;w::bags=b;w::cupboards=t;w::chests=ch;w::distance=std::clamp(d,10.f,500.f);}}

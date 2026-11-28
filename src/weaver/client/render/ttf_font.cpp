@@ -328,11 +328,10 @@ bool rasterGlyph(IDWriteFontFace* face, UINT16 id, float em, int ascent, int pad
     run.glyphOffsets = &offset;
 
     IDWriteGlyphRunAnalysis* analysis = nullptr;
-    const bool compact_size = em <= 18.0f;
-    const auto mode = compact_size ? DWRITE_RENDERING_MODE1_GDI_CLASSIC : DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC;
-    const auto measuring = compact_size ? DWRITE_MEASURING_MODE_GDI_CLASSIC : DWRITE_MEASURING_MODE_NATURAL;
+    const auto mode = DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC;
+    const auto measuring = DWRITE_MEASURING_MODE_NATURAL;
     if (FAILED(g_factory->CreateGlyphRunAnalysis(&run, nullptr, mode, measuring,
-                                                 DWRITE_GRID_FIT_MODE_ENABLED,
+                                                 DWRITE_GRID_FIT_MODE_DISABLED,
                                                  DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE, 0.0f, 0.0f,
                                                  &analysis)) ||
         !analysis)
@@ -386,7 +385,7 @@ bool rasterize(Raster& r) {
     const Face& f = g_faces[(size_t)r.face];
     const float em = std::max(1.0f, std::round(r.px * f.em_scale));
     DWRITE_FONT_METRICS fm{};
-    if (FAILED(f.face->GetGdiCompatibleMetrics(em, 1.0f, nullptr, &fm))) f.face->GetMetrics(&fm);
+    f.face->GetMetrics(&fm);
     if (!fm.designUnitsPerEm) return false;
     const float k = em / (float)fm.designUnitsPerEm;
     r.ascent = (int)std::lround(fm.ascent * k);
@@ -405,9 +404,7 @@ bool rasterize(Raster& r) {
             }
         if (ids.empty()) continue;
         std::vector<DWRITE_GLYPH_METRICS> gm(ids.size());
-        if (FAILED(face->GetGdiCompatibleGlyphMetrics(em, 1.0f, nullptr, em > 18.0f, ids.data(),
-                                                      (UINT32)ids.size(), gm.data(), FALSE)) &&
-            FAILED(face->GetDesignGlyphMetrics(ids.data(), (UINT32)ids.size(), gm.data(), FALSE)))
+        if (FAILED(face->GetDesignGlyphMetrics(ids.data(), (UINT32)ids.size(), gm.data(), FALSE)))
             continue;
         DWRITE_FONT_METRICS own{};
         face->GetMetrics(&own);
@@ -461,7 +458,7 @@ ImFont* registerLive(ImGuiIO& io, int raster) {
     cfg.GlyphRanges = kNoGlyphs;
     cfg.OversampleH = 1;
     cfg.OversampleV = 1;
-    cfg.PixelSnapH = true;
+    cfg.PixelSnapH = false;
     snprintf(cfg.Name, sizeof(cfg.Name), "%s%s, %dpx%s", f.name.c_str(), f.bold ? " bold" : "",
              r.px, r.glow > 0.0f ? " glow" : "");
     ImFont* font = io.Fonts->AddFontDefault(&cfg);

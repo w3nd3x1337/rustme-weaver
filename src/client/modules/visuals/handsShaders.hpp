@@ -304,7 +304,7 @@ vec4 energySource() {
     vec3 outerColor;
     if (Energy.w > 0.5) {
         baseColor = saturatedSource(bloom);
-        outerColor = mix(baseColor, vec3(0.34, 0.58, 1.0), 0.22);
+        outerColor = mix(baseColor, Theme.rgb, 0.22);
     } else {
         float gradient = smoothstep(0.18, 0.92, p.y);
         vec3 brightColor = mix(Color.rgb, vec3(1.0), 0.35);
@@ -317,7 +317,7 @@ vec4 energySource() {
     float pulse = 1.0 + 0.12 * pulseStrength * sin(time * (3.5 + pulseStrength * 2.0) + p.y * 18.0);
     vec3 color = mix(outerColor * 0.68, baseColor * 1.18, body);
     color = mix(color, vec3(1.0), core * 0.72);
-    color += mix(baseColor, vec3(0.78, 0.90, 1.0), 0.55) * filament * 0.42;
+    color += mix(baseColor, mix(Theme.rgb, vec3(1.0), 0.45), 0.55) * filament * 0.42;
     float sourceAlpha = clamp((halo * 0.22 + body * 0.38 + core * 0.34 + filament * 0.12) * exposure * pulse, 0.0, 0.94);
     float frameScale = clamp(Time.y * 60.0, 0.0, 6.0);
     float alpha = 1.0 - pow(1.0 - sourceAlpha, frameScale);

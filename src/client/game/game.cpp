@@ -1,4 +1,5 @@
 #include "client/modules/combat/hit_notification.hpp"
+#include "client/modules/combat/recoil_curve.hpp"
 #include "client/modules/combat/fastshoot.hpp"
 #include "client/modules/visuals/native_skins.hpp"
 #include "client/modules/visuals/ambience.hpp"
@@ -106,6 +107,11 @@ void load_session() {
     bool boxed_layout=layout_version=="20261124"||layout_version=="20261124r2"||layout_version=="auto-native-v1";
     session.mirror_offset=boxed_layout?0xF8:0x70;session.super_offset=boxed_layout?0xA0:0x50;
     session.pool_offset=boxed_layout?0x128:0x168;session.name_index_offset=boxed_layout?0x1C8:0x19A;
+    auto metadata_offset=[&](const char* name,unsigned fallback){if(json.find('"'+std::string(name)+'"')==std::string::npos)return fallback;auto found=number(name);if(!found)return fallback;if(found<8||found>0x1000)throw std::runtime_error("invalid JVM metadata offset");return static_cast<unsigned>(found);};
+    session.mirror_offset=metadata_offset("jvmMirrorOffset",session.mirror_offset);
+    session.super_offset=metadata_offset("jvmSuperOffset",session.super_offset);
+    session.pool_offset=metadata_offset("jvmPoolOffset",session.pool_offset);
+    session.name_index_offset=metadata_offset("jvmNameIndexOffset",session.name_index_offset);
     if(boxed_layout){session.boxed_integer=number("boxedIntegerKlass");session.boxed_long=number("boxedLongKlass");}
     layout22::load(json);
     auto_native::load(json);

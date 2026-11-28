@@ -29,10 +29,39 @@ namespace RustmeFieldDump
         internal readonly List<object> RejectedReferences = new List<object>();
         internal readonly Dictionary<uint, string> Symbols = new Dictionary<uint, string>();
         internal readonly Dictionary<ulong, byte[]> CandidateImages = new Dictionary<ulong, byte[]>();
+        internal readonly Dictionary<ulong, object> NativeMethods = new Dictionary<ulong, object>();
     }
 
     internal static class JvmMethods
     {
+        // This runtime preserves executable Method records while its name/signature
+        // indices are encoded. These records are validated independently of names.
+        static void CaptureNativeMethod(Memory memory, MethodTarget target, ulong poolSlot)
+        {
+            if (Metadata.PoolOffset != 0x128 || poolSlot < 40) return;
+            try {
+                ulong cm = poolSlot - 40;
+                byte[] header = memory.Read(cm, 72);
+                uint words = BitConverter.ToUInt32(header, 52);
+                int locals = BitConverter.ToUInt16(header, 32), parameters = BitConverter.ToUInt16(header, 34);
+                if (BitConverter.ToUInt64(header, 40) != target.Pool || words < 9 || words > 131072 ||
+                    parameters > locals || parameters > 255 || BitConverter.ToUInt16(header, 4) != BitConverter.ToUInt16(header, 14) ||
+                    BitConverter.ToUInt32(header, 8) > 0xFFFF) return;
+                ulong method = cm + (ulong)words * 8;
+                byte[] body = memory.Read(method, 96);
+                uint access = BitConverter.ToUInt32(body, 24);
+                if (BitConverter.ToUInt64(body, 88) != cm || (access & ~0x7FFFu) != 0 ||
+                    BitConverter.ToUInt64(body, 16) < 0x10000 || BitConverter.ToUInt64(body, 64) < 0x10000 ||
+                    BitConverter.ToUInt64(body, 72) < 0x10000) return;
+                target.NativeMethods[method] = new { method = Hex(method), constMethod = Hex(cm),
+                    owner = target.Name, pool = Hex(target.Pool), headerHex = BitConverter.ToString(header).Replace("-", ""),
+                    methodHex = BitConverter.ToString(body).Replace("-", ""), locals = locals, parameters = parameters,
+                    access = access, fingerprint = Hex(BitConverter.ToUInt64(header, 16)),
+                    i2iEntry = Hex(BitConverter.ToUInt64(body, 72)), fromCompiledEntry = Hex(BitConverter.ToUInt64(body, 64)),
+                    fromInterpretedEntry = Hex(BitConverter.ToUInt64(body, 16)), code = Hex(BitConverter.ToUInt64(body, 8)),
+                    status = "validated-owner-and-constmethod-backreference", namesDecoded = false };
+            } catch { }
+        }
         const int HeaderSize = 48;
         internal static bool Descriptor(string value)
         {
@@ -195,9 +224,10 @@ namespace RustmeFieldDump
                 owner = target.Name, klass = Hex(target.Klass), constantPool = Hex(target.Pool),
                 constMethodHeaderSize = HeaderSize, utf8Tag = utf8Tag, methodsSaved = saved,
                 methods = target.Methods.Values.ToArray(), candidateArrays = target.Arrays.ToArray(),
+                nativeMethods = target.NativeMethods.Values.ToArray(),
                 poolReferences = target.PoolReferences, rejectedPoolReferences = target.RejectedReferences.ToArray(),
                 candidateSnapshots = candidateFiles.ToArray(),
-                status = saved == 0 ? "no-validated-methods" : "captured",
+                status = saved == 0 ? (target.NativeMethods.Count>0 ? "native-metadata-captured" : "no-validated-methods") : "captured",
                 note = "Raw HotSpot bytecodes may contain rewritten opcodes and cache indices; not a classfile."
             }), new UTF8Encoding(false));
         }
@@ -235,6 +265,7 @@ namespace RustmeFieldDump
                         if (!byPool.TryGetValue(pool, out target)) continue;
                         target.PoolReferences++;
                         ulong location = region.baseAddress + offset + (ulong)i;
+                        CaptureNativeMethod(memory, target, location);
                         if (location < 8) continue;
                         ulong cm = location - 8;
                         if (target.Methods.ContainsKey(cm)) continue;
@@ -255,12 +286,12 @@ namespace RustmeFieldDump
                 Console.WriteLine(target.Name + ": validated candidates=" + target.Methods.Count);
                 WriteTarget(memory, target, outputDirectory, json);
             }
-            bool allCaptured = !missing && targets.All(x => x.Methods.Values.Any(m => m.codeFile != null));
+            bool allCaptured = !missing && targets.All(x => x.Methods.Values.Any(m => m.codeFile != null) || x.NativeMethods.Count>0);
             File.WriteAllText(Path.Combine(outputDirectory, "capture.json"), json.Serialize(new {
                 capturedUtc = DateTime.UtcNow.ToString("o"), scanSeconds = timer.Elapsed.TotalSeconds,
                 scannedBytes = scanned, unreadableChunks = unreadable, timedOut, allRequestedClassesCaptured = allCaptured,
                 targets = targets.Select(x => new { name = x.Name, candidates = x.Methods.Count,
-                    methodsSaved = x.Methods.Values.Count(m => m.codeFile != null) }).ToArray()
+                    methodsSaved = x.Methods.Values.Count(m => m.codeFile != null), nativeMethodsSaved=x.NativeMethods.Count }).ToArray()
             }), new UTF8Encoding(false));
             return allCaptured;
         }

@@ -18,7 +18,7 @@
 
 namespace client_gui::particles {
 bool enabled=false,on_walk=true,on_players=true,on_idle=false,glow=false;
-int color_mode=1,shape=0;
+int color_mode=0,shape=0;
 float rate=20,size=3.5f,lifetime=1.6f,gravity=1.2f;
 std::atomic<unsigned> alive{0};
 
@@ -139,7 +139,7 @@ void step(const internal_client::Frame& frame,int axis) {
     ImVec2 display=ImGui::GetIO().DisplaySize;
     const auto& view=frame.camera_matrix;const auto& projection=frame.projection_matrix;
     auto* draw=client_gui::draw_layer(client_gui::Layer::Esp);
-    ImVec4 accent=ImGui::ColorConvertU32ToFloat4(client_gui::umbrella::theme_accent());
+    ImVec4 accent=ImGui::ColorConvertU32ToFloat4(::weaver::theme::p().accent.u32());
     for(const auto& particle:pool) {
         double dx=particle.x-origin.x,dy=particle.y-origin.y,dz=particle.z-origin.z;
         double x=axis?dz:dx,z=axis?dx:dz;

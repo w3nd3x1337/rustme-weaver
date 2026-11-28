@@ -76,11 +76,12 @@ void draw_esp_preview(float x,float y,float dpi) {
  };
  float tagScale=esp_font?esp_font->FontSize/14.f:dpi;
  if(esp_tags){label("Player",lo.y-19*tagScale);label("212m",hi.y+4);}
- if(esp_item_icon){
-  float bottom=lo.y-(esp_tags?20*tagScale:0)-4;
+ if(esp_tags)label(client_gui::items::display_name("bolt_rifle").c_str(),lo.y-44*tagScale);
+ if(esp_tags&&esp_item_icon){
+  float bottom=lo.y-48*tagScale;
   if(const auto* icon=client_gui::items::find("bolt_rifle")){
    float size=std::min(esp_icon_size,48*dpi);
    draw->AddImage(static_cast<ImTextureID>(icon->atlas),{x+width*.5f-size*.5f,bottom-size},{x+width*.5f+size*.5f,bottom},{icon->u0,icon->v0},{icon->u1,icon->v1},IM_COL32(255,255,255,int(esp_color[3]*255)));
-  }else label(client_gui::items::display_name("bolt_rifle").c_str(),bottom-20*tagScale);
+  }
  }
 }

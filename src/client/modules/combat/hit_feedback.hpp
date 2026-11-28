@@ -42,18 +42,10 @@ inline bool adjust_volume(std::vector<unsigned char>& wav,float percent){
  for(size_t p=data;p<data+length;p+=2){short value{};std::memcpy(&value,wav.data()+p,2);value=static_cast<short>(std::lround(value*gain));std::memcpy(wav.data()+p,&value,2);}
  return true;
 }
-inline bool preview(){
- using Play=BOOL(WINAPI*)(LPCWSTR,HMODULE,DWORD);
- static HMODULE library=LoadLibraryW(L"winmm.dll");
- static Play play=library?reinterpret_cast<Play>(GetProcAddress(library,"PlaySoundW")):nullptr;
- static std::vector<unsigned char> playing;
- if(!play||sound<0||sound>=sound_count)return false;
- auto path=weaver::assets::find(std::wstring(L"sounds/hits/")+sounds[sound]);if(path.empty())return false;
- std::ifstream file(std::filesystem::path(path),std::ios::binary);if(!file)return false;
- file.seekg(0,std::ios::end);auto size=file.tellg();if(size<12||size>8*1024*1024)return false;file.seekg(0);
- std::vector<unsigned char> wav(static_cast<size_t>(size));if(!file.read(reinterpret_cast<char*>(wav.data()),size)||!adjust_volume(wav,volume))return false;
- if(!play(nullptr,nullptr,0))return false;
- playing=std::move(wav);
- return play(reinterpret_cast<LPCWSTR>(playing.data()),nullptr,0x0004|0x0001|0x0002)!=FALSE;
-}
+bool preview();
+// Separate playback buffers remain alive until their output device completes them.
+void shutdown();
+unsigned active_sounds();
+unsigned completed_sounds();
+namespace detail { bool play_wav(std::vector<unsigned char> wav,float percent); }
 }

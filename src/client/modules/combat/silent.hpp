@@ -16,8 +16,8 @@ struct Solution { std::uintptr_t target{}; Angles angles; };
 // here: the input is a direction from the camera to the predicted aim point.
 inline std::optional<Solution> solve(const std::vector<Candidate>& candidates,
                                     const std::array<double,16>& view,
-                                    int axis, float fov) {
-    if ((axis != 0 && axis != 1) || !std::isfinite(fov) || fov < 1 || fov > 180)
+                                    int axis, float fov, Priority priority=Priority::Crosshair) {
+    if ((axis != 0 && axis != 1) || !std::isfinite(fov) || fov < .001f || fov > 179.9f)
         return std::nullopt;
     for (double value : view) if (!std::isfinite(value)) return std::nullopt;
     // Reject scaled/singular matrices instead of interpreting them as a rotation.
@@ -29,19 +29,31 @@ inline std::optional<Solution> solve(const std::vector<Candidate>& candidates,
     constexpr double degrees = 180. / 3.14159265358979323846;
     const Candidate* selected = nullptr;
     double score = 1e30;
+    auto eligible=[&](const Candidate& c){
+        if(!c.id||!c.visible||!std::isfinite(c.x)||!std::isfinite(c.y)||!std::isfinite(c.z)||c.z>=-.001)return false;
+        double length=std::hypot(std::hypot(c.x,c.y),c.z);
+        if(length<.001||std::acos(std::clamp(-c.z/length,-1.,1.))*degrees>fov*.5)return false;
+        return std::isfinite(c.x+c.lead_x)&&std::isfinite(c.y+c.lead_y)&&std::isfinite(c.z+c.lead_z)&&c.z+c.lead_z<-.001;
+    };
+    const bool has_primary=std::any_of(candidates.begin(),candidates.end(),[&](const auto& c){return !c.point&&eligible(c);});
     for (const auto& candidate : candidates) {
+        if(!eligible(candidate))continue;
+        if(candidate.point&&(has_primary||std::any_of(candidates.begin(),candidates.end(),[&](const auto& c){return c.id==candidate.id&&!c.point&&c.visible&&std::isfinite(c.x)&&std::isfinite(c.y)&&std::isfinite(c.z)&&c.z<-.001;})))continue;
         if (!candidate.id || !candidate.visible || !std::isfinite(candidate.x) ||
             !std::isfinite(candidate.y) || !std::isfinite(candidate.z) || candidate.z >= -.001)
             continue;
         double length = std::hypot(std::hypot(candidate.x,candidate.y),candidate.z);
         double angle = std::acos(std::clamp(-candidate.z / length,-1.,1.))*degrees;
-        if (angle > fov*.5 || angle >= score) continue;
+        const double range=candidate.distance>0&&std::isfinite(candidate.distance)?candidate.distance:length;
+        const double angular=angle/(fov*.5);
+        const double rank=priority==Priority::Distance?range:priority==Priority::Balanced?.65*angular+.35*range/(range+30):angular;
+        if (rank >= score) continue;
         // Validate the prediction before it can displace another eligible target.
         double x=candidate.x+candidate.lead_x, y=candidate.y+candidate.lead_y;
         double z=candidate.z+candidate.lead_z;
         if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) ||
             std::hypot(std::hypot(x,y),z) < .001) continue;
-        selected = &candidate; score = angle;
+        selected = &candidate; score = rank;
     }
     if (!selected) return std::nullopt;
     std::array<double,3> direction{};
@@ -58,22 +70,23 @@ inline std::optional<Solution> solve(const std::vector<Candidate>& candidates,
                                  static_cast<float>(pitch)}};
 }
 
-// Valid only for the captured FireShotPacketData object layout. The caller must
-// hold a stable object at the serialization boundary; heap polling is not valid.
-// This edits a supplied object image, never the camera or the player's rotation.
+// Layout must come from the current schema. The caller must own a stable packet
+// at the serialization boundary; polling an object's address is not sufficient.
+struct PacketLayout {size_t size{},yaw{},pitch{};};
 inline bool patch_object_image(std::byte* object, std::size_t size,
-                               std::uint32_t expected_klass, Angles angles) {
-    constexpr std::size_t object_size=0x50, klass_offset=0x08;
-    constexpr std::size_t yaw_offset=0x0c, pitch_offset=0x40;
-    if (!object || size < object_size || !expected_klass ||
+                               PacketLayout layout,std::uint32_t expected_klass, Angles angles) {
+    constexpr std::size_t klass_offset=0x08;
+    const auto field_ok=[&](size_t offset){return offset>=12&&offset%4==0&&layout.size>=4&&offset<=layout.size-4;};
+    if (!object || layout.size<16||size < layout.size || !expected_klass ||
+        !field_ok(layout.yaw)||!field_ok(layout.pitch)||layout.yaw==layout.pitch||
         !std::isfinite(angles.yaw) || !std::isfinite(angles.pitch) ||
         angles.pitch < -90 || angles.pitch > 90) return false;
     std::uint32_t klass{};
     std::memcpy(&klass,object+klass_offset,sizeof(klass));
     if (klass != expected_klass) return false;
     angles.yaw=static_cast<float>(std::remainder(static_cast<double>(angles.yaw),360.));
-    std::memcpy(object+yaw_offset,&angles.yaw,sizeof(angles.yaw));
-    std::memcpy(object+pitch_offset,&angles.pitch,sizeof(angles.pitch));
+    std::memcpy(object+layout.yaw,&angles.yaw,sizeof(angles.yaw));
+    std::memcpy(object+layout.pitch,&angles.pitch,sizeof(angles.pitch));
     return true;
 }
 }

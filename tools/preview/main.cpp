@@ -5,6 +5,7 @@
 #include "client/modules/combat/friends.hpp"
 #include "client/modules/visuals/ambience.hpp"
 #include "client/modules/visuals/particles.hpp"
+#include "client/modules/visuals/native_skins.hpp"
 #include "client/modules/visuals/weaver_particle_physics.hpp"
 #include "client/client.hpp"
 #include "client/modules/visuals/fov.hpp"
@@ -31,6 +32,7 @@
 #include "client/render/ttf_font.hpp"
 #include "client/render/responsive.hpp"
 #include "client/modules/combat/aimbot.hpp"
+#include "client/modules/combat/silent_state.hpp"
 #include "client/modules/combat/multipoint.hpp"
 #include "client/modules/display/hud.hpp"
 #include "client/modules/movement/screenwalk.hpp"
@@ -47,6 +49,16 @@ int verify_aim_quality() {
     auto require=[](bool ok,const char* reason){if(!ok)throw std::runtime_error(reason);};
     try {
         using namespace client_gui::aim;
+        const float radius=fov_radius(selection_fov(12,90,1),1,1080);
+        for(float zoom:{1.f,2.f,10.f,40.f}) {
+            const float cone=selection_fov(12,90,zoom);
+            require(std::abs(fov_radius(cone,zoom,1080)-radius)<.01f,"Zoom changed the aim circle radius");
+            const double inside=std::tan(cone*.45*3.141592653589793/180)*100;
+            const double outside=std::tan(cone*.55*3.141592653589793/180)*100;
+            Controller included,excluded;
+            require(included.step({{1,inside,0,-100,true}},cone,1,1.f/60).target==1,"Zoom excluded a point inside the circle");
+            require(excluded.step({{1,outside,0,-100,true}},cone,1,1.f/60).target==0,"Zoom selected a point outside the circle");
+        }
         for(auto priority:{Priority::Distance,Priority::Crosshair,Priority::Balanced}) {
             Controller controller;
             Candidate primary{900,1,0,-10,true,0,0,0,10,0},edge{900,-.1,0,-10,true,0,0,0,10,1};
@@ -59,6 +71,8 @@ int verify_aim_quality() {
         require(distance.step(choices,90,3,1.f/60,.15,.15,Priority::Distance).target==20,"Distance priority failed");
         require(crosshair.step(choices,90,3,1.f/60,.15,.15,Priority::Crosshair).target==10,"Crosshair priority failed");
         Controller predicted;
+        Controller fallback_priority;
+        require(fallback_priority.step({{3,.01,0,-5,true,0,0,0,5,1},{4,1,0,-20,true,0,0,0,20,0}},90,1,1.f/60,.15,.15,Priority::Crosshair).target==4,"Multipoint overrode another visible primary zone");
         require(predicted.step({{1,.1,0,-10,true,2,0,0}},10,1,1.f/60).dx>70,"Horizontal prediction was lost");
         auto bound=bound_input({1000000,-1000000,1},.15);
         require(bound.dx==300&&bound.dy==-133,"Input bounds failed");
@@ -70,9 +84,9 @@ int verify_aim_quality() {
         prediction::Ballistics bullet{true,true,25,0,0,100};
         auto smart=prediction::calculate({0,0,100},{4,0,0},true,0,0,bullet);
         auto aged=prediction::calculate({0,0,100},{4,0,0},true,0,0,bullet,.05);
-        require(smart.status==prediction::Status::Smart&&smart.offset.x>.99&&smart.offset.x<1.01&&aged.offset.x>smart.offset.x+.19,"RTT or snapshot-age prediction failed");
+        require(smart.status==prediction::Status::Smart&&smart.offset.x>1.19&&smart.offset.x<1.21&&aged.offset.x>smart.offset.x+.19,"RTT or snapshot-age prediction failed");
         require(!should_run(true,true,true,true,true)&&!should_run(true,false,false,true,true)&&should_run(true,false,true,false,true,true),"Activation guards failed");
-        std::cout<<"PASS: aim priorities, multipoint fallback, depth visibility, input bounds, horizontal lead, half-RTT, snapshot age and activation guards (no input sent)"<<std::endl;
+        std::cout<<"PASS: aim priorities, primary zones before multipoints, depth visibility, input bounds, interception, full RTT, snapshot age and activation guards (no input sent)"<<std::endl;
         return 0;
     }catch(const std::exception& error){std::cerr<<error.what()<<std::endl;return 3;}
 }
@@ -138,7 +152,8 @@ int main(int argc,char** argv) {
     bool verify=argc>1&&std::string(argv[1])=="--verify";
     bool responsive_check=argc>1&&std::string(argv[1])=="--responsive-check";
     bool skeet_capture=argc>1&&(std::string(argv[1])=="--skeet-capture"||std::string(argv[1])=="--capture");
-    bool umbrella_capture=verify||(argc>1&&std::string(argv[1])=="--umbrella-capture");
+    bool skin_capture=argc>1&&std::string(argv[1])=="--skin-preview-capture";
+    bool umbrella_capture=verify||skin_capture||(argc>1&&std::string(argv[1])=="--umbrella-capture");
     bool capture=responsive_check||umbrella_capture||skeet_capture||verify||(argc>1&&std::string(argv[1])=="--capture");
     WNDCLASSW wc{};wc.style=CS_OWNDC;wc.lpfnWndProc=preview_proc;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"WeaverPreview";
     RegisterClassW(&wc);
@@ -217,6 +232,52 @@ int main(int argc,char** argv) {
             require(ImGui::GetIO().BackendRendererUserData&&client_gui::ready(),"Missing renderer backend was not recovered");
             std::cout<<"PASS: missing OpenGL backend recovered before NewFrame"<<std::endl;
             require(client_gui::umbrella::verify_fonts(),"Umbrella font coverage missing");
+            for(const auto& variant:client_gui::native_skins::variants)for(const auto& image:variant.images){
+                require(client_gui::native_skins::image(image.source)!=nullptr,"SkinChanger base PNG resource missing");
+                require(client_gui::native_skins::image(image.target)!=nullptr,"SkinChanger variant PNG resource missing");
+            }
+            std::cout<<"PASS: SkinChanger embedded base and variant PNG resources"<<std::endl;
+            {client_gui::set_open(false);for(int i=0;i<12;++i)frame();
+             glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);require(client_gui::begin_frame(dc,{},esp),"Font blending frame failed");
+             auto* font=client_gui::umbrella::hud_font(18);client_gui::draw_layer(client_gui::Layer::Hud)->AddText(font,font->FontSize,{100,600},IM_COL32_WHITE,"HH ЖЖ Smooth");
+             glEnable(GL_ALPHA_TEST);glAlphaFunc(GL_GREATER,.95f);glEnable(GL_COLOR_LOGIC_OP);glLogicOp(GL_XOR);
+             client_gui::end_frame();require(glIsEnabled(GL_ALPHA_TEST)&&glIsEnabled(GL_COLOR_LOGIC_OP),"Host text-rendering state was not restored");
+             glDisable(GL_ALPHA_TEST);glDisable(GL_COLOR_LOGIC_OP);
+             std::vector<unsigned char> pixels(180*40*3);glReadBuffer(GL_BACK);glReadPixels(95,100,180,40,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
+             unsigned edges=0;for(size_t i=0;i<pixels.size();i+=3)if(pixels[i]>0&&pixels[i]<255&&pixels[i]==pixels[i+1]&&pixels[i]==pixels[i+2])++edges;
+             require(edges>20,"Host alpha-test/logic state destroyed grayscale text antialiasing");
+             std::cout<<"PASS: smooth grayscale text survives host alpha-test and XOR; host state restored"<<std::endl;}
+            {namespace sk=client_gui::native_skins;auto old_selected=sk::selected;int old_weapon=sk::weapon;
+             client_gui::set_open(true);client_gui::umbrella::debug_select("SkinChanger");for(int i=0;i<14;++i)frame();
+             unsigned checked=0;
+             for(size_t wi=0;wi<sk::catalog.size();++wi)for(size_t vi=0;vi<sk::catalog[wi].variants.size();++vi){
+              sk::weapon=int(wi);sk::selected[wi]=int(vi);frame();
+              require(client_gui::skeet_native::item_preview_ready(),"Selected skin has no decoded/uploaded GUI preview");++checked;}
+             std::copy(old_selected.begin(),old_selected.end(),sk::selected.begin());sk::weapon=old_weapon;
+             std::cout<<"PASS: all "<<checked<<" selectable skin previews decoded and uploaded in GUI"<<std::endl;}
+            {namespace sk=client_gui::native_skins;
+             bool old_enabled=sk::enabled;auto old_selected=sk::selected;auto variant=sk::variants.front();
+             for(size_t i=0;i<sk::catalog.size();++i)if(sk::catalog[i].name==std::string(variant.weapon))for(size_t j=0;j<sk::catalog[i].variants.size();++j)if(sk::catalog[i].variants[j]==std::string(variant.name))sk::selected[i]=int(j);
+             std::vector<GLuint> sources;std::vector<std::vector<unsigned char>> originals;
+             for(const auto& pair:variant.images){auto source=sk::image(pair.source);require(source!=nullptr,"Missing signature fixture");
+              GLuint id=0;glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+              glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,source->width,source->height,0,GL_RGBA,GL_UNSIGNED_BYTE,source->pixels.data());sources.push_back(id);originals.push_back(source->pixels);}
+             sk::enabled=true;bool matched=false;
+             for(unsigned attempt=0;attempt<256&&!matched;++attempt){sk::begin({variant.weapon,{}},true);matched=sk::ready.load();sk::end();}
+             require(matched&&sk::signature_matches.load()==variant.images.size(),"Skin texture signatures did not resolve without JVM model offsets");
+             for(size_t i=0;i<sources.size();++i){glBindTexture(GL_TEXTURE_2D,sources[i]);auto pixels=originals[i];glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());require(pixels==originals[i],"Skin source texture was not restored");}
+             const auto uploads=sk::uploads.load(),restores=sk::restores.load();
+             sk::direct_remap.store(true);
+             for(unsigned frame=0;frame<5;++frame){
+              sk::begin({variant.weapon,sources},true);require(sk::ready.load(),"Direct skin remap not ready");
+              for(auto source:sources)require(sk::remap(GL_TEXTURE_2D,source)!=source,"Direct skin remap lost replacement");
+              sk::end();
+             }
+             require(sk::uploads.load()==uploads&&sk::restores.load()==restores,"Direct skin remap still uploads/restores textures per frame");
+             for(size_t i=0;i<sources.size();++i){glBindTexture(GL_TEXTURE_2D,sources[i]);auto pixels=originals[i];glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());require(pixels==originals[i],"Direct remap modified source texture");}
+             sk::direct_remap.store(false);
+             sk::shutdown();glDeleteTextures(GLsizei(sources.size()),sources.data());sk::enabled=old_enabled;std::copy(old_selected.begin(),old_selected.end(),sk::selected.begin());
+             std::cout<<"PASS: texture signatures locate exact skin materials and restore originals without JVM model offsets"<<std::endl;}
             {using client_gui::particles::weaver::Particle;Particle p;p.position=p.previous={1,2,3};p.velocity={.21,.07,-.21};p.tick();
              require(std::abs(p.position.x-1.21)<1e-9&&std::abs(p.velocity.x-.21*.98f)<1e-9,"weaver tick drag mismatch");
              require(std::abs(p.position.y-(2+.07-.04*.0014f))<1e-9,"weaver gravity ordering mismatch");
@@ -292,18 +353,38 @@ int main(int argc,char** argv) {
              std::cout<<"PASS: composite blur transition widths "<<off<<", "<<weak<<", "<<strong<<", HUD "<<hud<<" pixels"<<std::endl;
              {
               using namespace client_gui::detail;
-              auto previousFile=config_file;int previousPriority=aim_priority;bool previousMultipoints=aim_multipoints;float previousBlur=menu_blur;
-              config_file=std::filesystem::current_path()/"build"/"aim-blur-config-test.cfg";
-              aim_priority=2;aim_multipoints=false;menu_blur=.83f;save_config();
-              aim_priority=0;aim_multipoints=true;menu_blur=0;load_config();
-              require(aim_priority==2&&!aim_multipoints&&std::abs(menu_blur-.83f)<.001f,"Aim or blur configuration did not persist");
-              aim_priority=previousPriority;aim_multipoints=previousMultipoints;menu_blur=previousBlur;config_file=previousFile;
+              auto previousFile=config_file;int previousPriority=aim_priority;bool previousMultipoints=aim_multipoints,previousSilent=client_gui::aim::silent::enabled;float previousBlur=menu_blur;
+              auto testFile=std::filesystem::temp_directory_path()/("weaver-aim-config-"+std::to_string(GetCurrentProcessId())+".cfg");config_file=testFile;
+              aim_priority=2;aim_multipoints=false;menu_blur=.83f;client_gui::aim::silent::enabled=true;save_config();
+              aim_priority=0;aim_multipoints=true;menu_blur=0;client_gui::aim::silent::enabled=false;load_config();
+              require(aim_priority==2&&!aim_multipoints&&std::abs(menu_blur-.83f)<.001f&&client_gui::aim::silent::enabled,"Aim, Silent or blur configuration did not persist");
+              client_gui::aim::silent::set_enabled(false);save_config();
+              client_gui::aim::silent::set_enabled(true);load_config();
+              require(!client_gui::aim::silent::enabled,"Disabled Silent configuration did not persist");
+              aim_priority=previousPriority;aim_multipoints=previousMultipoints;menu_blur=previousBlur;client_gui::aim::silent::enabled=previousSilent;config_file=previousFile;
+              std::error_code cleanupError;std::filesystem::remove(testFile,cleanupError);
               std::cout<<"PASS: aim priority, multipoint and blur config round trip"<<std::endl;
              }
              client_gui::set_open(true);for(int i=0;i<14;++i)frame();
             }
 
             for(auto* module:weaver::modules::all()){client_gui::umbrella::debug_select(module->name());frame();}
+             {
+              auto previousFile=client_gui::detail::config_file;
+              auto toggleFile=std::filesystem::temp_directory_path()/("weaver-silent-toggle-"+std::to_string(GetCurrentProcessId())+".cfg");
+              client_gui::detail::config_file=toggleFile;
+              auto savedSilent=[&](bool on){std::ifstream file(toggleFile);std::string line;while(std::getline(file,line))if(line==std::string("WEAVER_SILENT_V1 ")+(on?"1":"0"))return true;return false;};
+              bool previousSilent=client_gui::aim::silent::enabled.load();client_gui::aim::silent::set_enabled(false);
+              client_gui::umbrella::debug_select("AimBot");frame();
+              auto toggle=client_gui::umbrella::debug_bounds("aim:silent");require(toggle.z>toggle.x&&toggle.w>toggle.y,"Umbrella AimBot Silent toggle missing");
+              click(int((toggle.x+toggle.z)*.5f),int((toggle.y+toggle.w)*.5f));require(client_gui::aim::silent::enabled.load(),"Umbrella Silent toggle did not enable");
+              require(savedSilent(true),"Umbrella Silent enable was not automatically saved");
+              frame();toggle=client_gui::umbrella::debug_bounds("aim:silent");
+              click(int((toggle.x+toggle.z)*.5f),int((toggle.y+toggle.w)*.5f));require(!client_gui::aim::silent::enabled.load(),"Umbrella Silent toggle did not disable");
+              require(savedSilent(false),"Umbrella Silent disable was not automatically saved");
+              client_gui::aim::silent::set_enabled(previousSilent);
+              client_gui::detail::config_file=previousFile;std::error_code cleanup;std::filesystem::remove(toggleFile,cleanup);
+             }
             {
              float previous=client_gui::detail::menu_blur;
              auto slider=client_gui::umbrella::debug_bounds("settings:blur-slider");int cy=int((slider.y+slider.w)*.5f);
@@ -312,7 +393,8 @@ int main(int argc,char** argv) {
              client_gui::detail::menu_blur=previous;frame();
              std::cout<<"PASS: actual GUI blur slider controls radius"<<std::endl;
             }
-            client_gui::umbrella::debug_select("PlayerESP");for(int i=0;i<8;++i)frame();
+            if(skin_capture){auto bounds=client_gui::umbrella::debug_bounds("menu:settings");float unit=(bounds.z-bounds.x)/323.f;click(int(bounds.x+312*unit),int(bounds.y+14.5f*unit));client_gui::umbrella::debug_scale(200);client_gui::native_skins::weapon=0;client_gui::native_skins::selected[0]=4;}
+            client_gui::umbrella::debug_select(skin_capture?"SkinChanger":"PlayerESP");for(int i=0;i<8;++i)frame();
             if(!verify)require(screenshot(argc>2?argv[2]:"umbrella-menu.bmp"),"Umbrella capture failed");
             std::cout<<"PASS: Umbrella fonts and module rendering"<<std::endl;
         }else if(skeet_capture){

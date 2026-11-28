@@ -7,6 +7,7 @@
 #include "api/managers/modules/moduleManager.hpp"
 #include "client/modules/combat/friends.hpp"
 #include "client/modules/combat/hit_feedback.hpp"
+#include "client/modules/combat/silent_state.hpp"
 #include "client/modules/combat/fastshoot.hpp"
 #include "client/modules/combat/hit_notification.hpp"
 #include "client/modules/combat/prediction.hpp"
@@ -463,9 +464,8 @@ void build_options(Page &page) {
       });
     }
   } else if (name == "AimBot") {
-    checkbox(
-        page, true, "Silent (unavailable)", [] { return false; }, [](bool) {});
-    page.right.back()->enabled = false;
+    checkbox(page, true, "Silent", [] { return aim::silent::enabled.load(); }, [](bool on) { aim::silent::set_enabled(on); });
+    label(page,"",[]{return std::string(aim::silent::status_text());});
     label(page, "", [] {
       return detail::aim_always ? "Aim is always active" : "Hold RMB to aim";
     });
@@ -961,6 +961,7 @@ bool cards_fit_content() {
 }
 void draw_player_preview(float x,float y,float dpi){draw_esp_preview(x,y,dpi);}
 void draw_item_preview(float x,float y,float dpi){draw_skin_preview(x,y,dpi);}
+bool item_preview_ready(){return skin_preview_texture&&glIsTexture(skin_preview_texture);}
 void select_category(int n) {
   if (state)
     su::select_window_tab(state->window,

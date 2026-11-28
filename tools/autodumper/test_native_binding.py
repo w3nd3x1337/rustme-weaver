@@ -1,9 +1,14 @@
 import copy
 import unittest
+from unittest import mock
 from native_binding import make_profile,relocate
 
 
 class NativeBindingTests(unittest.TestCase):
+    def setUp(self):
+        patcher=mock.patch('native_binding.refresh_modules',return_value={})
+        patcher.start();self.addCleanup(patcher.stop)
+
     def fixture(self):
         fields=[dict(name='f'+str(n),type='D',offset=n,access=0) for n in (16,24,32,40,48,56)]
         fields += [dict(name='root',type='Ljava/lang/Object;',offset=112,access=8),dict(name='camera',type='Ljava/lang/Object;',offset=16,access=8)]
@@ -39,6 +44,34 @@ class NativeBindingTests(unittest.TestCase):
     def test_missing_class_does_not_reuse_old_address(self):
         p,s,c=self.fixture();c['names']=[];c['addresses']=[]
         with self.assertRaises(ValueError):relocate(p,s,c)
+
+    def test_static_key_map_offset_and_skin_fields_are_relocated(self):
+        p,s,c=self.fixture();p['session'].update(keyBindingKlass='0x10000',autoKeyMapField=112,
+            skinLoaderKlass='0x10000',skinModelKlass='0x10000',autoSkinCacheField=112,autoSkinNameField=24,autoSkinTexturesField=32)
+        next(f for f in s['classes'][0]['fields'] if f['name']=='root')['offset']=120
+        v=relocate(p,s,c)
+        self.assertEqual(v['autoKeyMapField'],120)
+        self.assertEqual(v['autoSkinCacheField'],120)
+        self.assertEqual(v['skinModelKlass'],'0x20000')
+
+    def test_hit_marker_root_path_survives_restart(self):
+        p,s,c=self.fixture();p['session'].update(hitMarkerKlass='0x10000',autoHitMarkerPath='24,65536',autoHitBeginField=32,autoHitEndField=40)
+        v=relocate(p,s,c)
+        self.assertEqual(v['autoHitMarkerPath'],'24,131072')
+        self.assertEqual(v['autoHitMarkerObject'],'0x0')
+
+    def test_boxed_coordinate_decoders_relocate_both_halves(self):
+        p,s,c=self.fixture();p['session']['autoBoundsDecoders']=';'.join(['16,24,19,32']*6)
+        next(f for f in s['classes'][0]['fields'] if f['name']=='f16')['offset']=20
+        next(f for f in s['classes'][0]['fields'] if f['name']=='f24')['offset']=28
+        self.assertEqual(relocate(p,s,c)['autoBoundsDecoders'],';'.join(['20,28,19,32']*6))
+
+    def test_item_component_fields_relocate_after_offset_change(self):
+        p,s,c=self.fixture();p['session'].update(itemStackKlass='0x10000',autoItemMutableRoots='16,24',autoItemComponentRoots='32')
+        next(f for f in s['classes'][0]['fields'] if f['name']=='f24')['offset']=28
+        v=relocate(p,s,c)
+        self.assertEqual(v['autoItemMutableRoots'],'16,28')
+        self.assertEqual(v['autoItemComponentRoots'],'32')
 
 
 if __name__=='__main__':unittest.main()

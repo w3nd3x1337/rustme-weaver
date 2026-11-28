@@ -16,9 +16,10 @@ public:
 };
 bool should_run(bool enabled,bool menu,bool foreground,bool held,bool hidden_cursor,bool always=false);
 float fov_radius(float fov,float vertical_scale,float height);
-void draw_fov(const std::array<double,16>& projection);
+float selection_fov(float configured,float base_fov,float projection_scale);
+void draw_fov(const std::array<double,16>& projection,float base_fov=90);
 void configure_control(float sensitivity,float base_fov,bool invert,const std::array<double,16>& view,const std::array<double,16>& projection,bool valid=true);
-void update(const std::vector<Candidate>&);
+void update(const std::vector<Candidate>&,int axis=0);
 unsigned last_error();
 Motion bound_input(Motion,double base_gain);
 std::array<double,2> current_gain();

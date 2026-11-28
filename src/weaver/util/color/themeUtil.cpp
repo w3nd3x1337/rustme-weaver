@@ -102,6 +102,12 @@ Color accentA(int index) { return (index >= 0 && index < kCount) ? kThemes[index
 Color accentB(int index) { return (index >= 0 && index < kCount) ? kThemes[index].b : kWhite; }
 
 const Palette& p() { return g_palette; }
+void set_accent(ImU32 value) {
+    auto c=ImGui::ColorConvertU32ToFloat4(value);
+    Color accent{c.x,c.y,c.z,1};
+    if(g_palette.accent.u32()==accent.u32())return;
+    g_palette=build(Def{"GUI",false,accent,accent});
+}
 
 Color accent(float t) {
     return g_palette.gradient ? g_palette.accent.mix(g_palette.accentAlt, std::clamp(t, 0.0f, 1.0f))

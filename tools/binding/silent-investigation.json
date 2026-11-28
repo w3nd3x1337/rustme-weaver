@@ -1,7 +1,7 @@
 {
-  "status": "method_dumper_extended_custom_method_layout_unresolved",
-  "dll_built": false,
-  "aimbot_changed": false,
+  "status": "live_interception_confirmed_hits_failed_angle_calibration_pending",
+  "dll_built": true,
+  "aimbot_changed": true,
   "request_window_moscow": [
     "2026-11-20T00:00:00+03:00",
     "2026-11-20T03:22:59+03:00"
@@ -24,7 +24,7 @@
       "shot_class_names_present": false
     }
   ],
-  "current_implementation": "Silent UI is disabled; normal AimBot uses SendInput.",
+  "current_implementation": "Silent toggle is present in active Umbrella AimBot immediately below Keybind; click test verifies on/off. Toggle also remains available in native and legacy menus. Native serializer interception is running in production; successful server-side aiming remains unverified.",
   "confirmed_fields": {
     "FireProfilePacketData": {
       "bulletSpeed": "0x58",
@@ -65,8 +65,8 @@
     "CMakeLists.txt"
   ],
   "verification": "Standalone SilentTest.exe compiled with MSVC C++17 /W4 /WX and passed; no DLL built or injected.",
-  "runtime_connected": false,
-  "ui_enabled": false,
+  "runtime_connected": true,
+  "ui_enabled": true,
   "runtime_probe": {
     "standard_java_attach": "failed",
     "exception": "com.sun.tools.attach.AttachNotSupportedException: The VM does not support the attach mechanism",
@@ -92,5 +92,54 @@
     "validated_methods": 0,
     "raw_method_bytecode_obtained": false,
     "diagnostic": "Pool references found (32 and 10). Headers do not satisfy the standard JDK21 ConstMethod layout; custom layout remains unresolved."
+  },
+  "current_runtime_probe": {
+    "date": "2026-11-28",
+    "processId": 2084,
+    "jvmTimestamp": "0x31f96743",
+    "jvmImageSize": 35979264,
+    "enumerationCount": 0,
+    "jniAttachResult": 0,
+    "jvmtiResults": {
+      "1.0": -3,
+      "1.1": -3,
+      "1.2": -3,
+      "21": -3
+    },
+    "nativeReflection": "FindClass failed with process APPCRASH 0xc0000005 in jvm.dll+0x1d960",
+    "liveClientDllChanged": false,
+    "silentEnabled": false,
+    "logs": [
+      "build/release/SilentProbeDiagnostic.log",
+      "build/release/SilentProbeNative.log"
+    ],
+    "unsafeDiagnosticRemovedFromBuild": true,
+    "diagnosticInvocationDisabled": true,
+    "offlineTests": "SilentTest passed: directional math, current-schema packet fields, invalid layouts, primary zones and zoom; no runtime interception"
+  },
+  "current_native_backend": {
+    "status": "interception_live_angle_calibration_pending",
+    "source": "src/client/game/silent_runtime.cpp",
+    "usesJNI": false,
+    "usesJVMTI": false,
+    "classAnchor": "ru/rustme/network/gun/FireShotPacketData",
+    "binding": "live constant pool identity, current field schema, ConstMethod backlink, signature fingerprint, generated interpreter entry validation",
+    "jitProtection": "not-C1, not-C2, not-OSR and dont-inline flags; already compiled methods are rejected",
+    "verification": [
+      "SilentEntryTest passed: GP/XMM/flags and both stack alignments",
+      "SilentJvmTest passed: 100000 real Java serializer calls, GC, compiler exclusion, unchanged camera, restoration",
+      "9 CTest cases passed",
+      "47 AutoDumper tests passed"
+    ],
+    "liveSessionState": "PID 14372: production backend Ready, 70 captured calls, 48 angle writes, zero rejected packet classes. User reported no hits; counters are not proof of successful aiming. Trace-only backend Calibrating is loaded for read-only angle recording.",
+    "toggleVerification": "9 CTest cases passed; subsequent ClickGui and SilentMathAndPacketImage passed after adding disabled configuration round trip and disabled queued-target rejection."
+  },
+  "current_session_20261128": {
+    "pid": 14372,
+    "active_dll_sha256": "3192357DCE2A8F9A1474FDBECE6D467C1C60B571930834D9CD9A1B13EFF08739",
+    "angle_calibration": "59 captured unmodified shots: original packet and computed camera angles agree in degrees and sign at multiple orientations. Evidence: build/silent-angle-calibration-evidence.json. Angle-unit mismatch not supported.",
+    "menu_bug": "Umbrella renders module settings directly and never calls Adapter.drawExtra; previous toggle additions did not reach active menu. Fixed dedicated Umbrella row and tested actual clicks.",
+    "verification": "4 relevant CTests passed, including 100000 Java calls, registers, Silent math and actual Umbrella toggle clicks.",
+    "pending": "Live server hit verification and encoder class capture; game world currently absent (null object)."
   }
 }

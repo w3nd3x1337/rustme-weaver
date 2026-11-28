@@ -53,23 +53,18 @@ void name_tag(ImVec2 anchor,const std::string& name,bool friend_tag=false) {
 }
 
 void item_badge(ImVec2 anchor,const std::string& item) {
- if(!esp_item_icon||item.empty())return;
- const auto* icon=client_gui::items::find(item);
- if(!icon){name_tag(anchor,client_gui::items::display_name(item));return;}
- auto* draw=client_gui::draw_layer(client_gui::Layer::Esp);
- float size=std::round(esp_icon_size),alpha=std::clamp(esp_color[3],0.f,1.f);
- ImVec2 lo{std::round(anchor.x-size/2),std::round(anchor.y-size)},hi{lo.x+size,lo.y+size};
- float spread=std::max(1.f,std::round(size/26));
- for(int dx=-1;dx<=1;++dx)for(int dy=-1;dy<=1;++dy){
-  if(!dx&&!dy)continue;
-  draw->AddImage(static_cast<ImTextureID>(icon->atlas),{lo.x+dx*spread,lo.y+dy*spread},{hi.x+dx*spread,hi.y+dy*spread},{icon->u0,icon->v0},{icon->u1,icon->v1},IM_COL32(0,0,0,static_cast<int>(alpha*130)));
+ if(!esp_tags||item.empty())return;
+ name_tag(anchor,client_gui::items::display_name(item));
+ if(esp_item_icon)if(const auto* icon=client_gui::items::find(item)){
+  float scale=tag_font()?tag_font()->FontSize/14.f:1.f,size=std::clamp(esp_icon_size,24.f,128.f)*scale;
+  ImVec2 lo{std::round(anchor.x-size*.5f),std::round(anchor.y-24*scale-size)},hi{lo.x+size,lo.y+size};
+  client_gui::draw_layer(client_gui::Layer::Esp)->AddImage(static_cast<ImTextureID>(icon->atlas),lo,hi,{icon->u0,icon->v0},{icon->u1,icon->v1},IM_COL32(255,255,255,int(std::clamp(esp_color[3],0.f,1.f)*255)));
  }
- draw->AddImage(static_cast<ImTextureID>(icon->atlas),lo,hi,{icon->u0,icon->v0},{icon->u1,icon->v1},IM_COL32(255,255,255,static_cast<int>(alpha*255)));
 }
 }
 
 bool draw_box(const std::array<double,16>& modelview,const std::array<double,16>& projection,const std::array<int,4>& viewport,double width,double height,double depth,const std::string& name,const std::string& item,int ammo,Health health) {
- bool badge=esp_item_icon&&!client_gui::items::display_name(item).empty();
+ bool badge=esp_tags&&!client_gui::items::display_name(item).empty();
  if(!esp_lines&&!esp_tags&&!badge)return false;
  double x=width/2,z=depth/2;
  std::array<Clip,8> points{Clip{-x,0,-z,1},Clip{x,0,-z,1},Clip{x,0,z,1},Clip{-x,0,z,1},Clip{-x,height,-z,1},Clip{x,height,-z,1},Clip{x,height,z,1},Clip{-x,height,z,1}};

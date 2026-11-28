@@ -46,6 +46,7 @@ bool load_fonts(ImGuiIO& io,float dpi) {
     icons=weaver::ttf::add(io,"weaver_icons",16*dpi);
     weaver::clickgui::loadAssets(io,dpi);weaver::hud::style::loadAssets(io,dpi);
     weaver::ttf::addRequested(io);
+    if(auto* hud_face=umbrella::hud_font(14*dpi))esp_font=hud_face;
     if(!regular)regular=io.Fonts->AddFontDefault();
     if(!esp_font)esp_font=regular;
     if(!bold)bold=regular;
@@ -112,6 +113,9 @@ void end_frame() {
     ImGui::Render();merge_layers(ImGui::GetDrawData());
     glPushAttrib(GL_COLOR_BUFFER_BIT);
     glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+    // Minecraft's compatibility state must not threshold antialiased glyph alpha.
+    glDisable(GL_ALPHA_TEST);
+    glDisable(GL_COLOR_LOGIC_OP);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     glPopAttrib();
     rendered_ready.store(true);

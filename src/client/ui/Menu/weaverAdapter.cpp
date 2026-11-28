@@ -1,6 +1,7 @@
 #include "client/modules/combat/hit_notification.hpp"
 #include "client/modules/combat/fastshoot.hpp"
 #include "client/modules/combat/hit_feedback.hpp"
+#include "client/modules/combat/silent_state.hpp"
 #include "client/modules/combat/friends.hpp"
 #include "client/modules/visuals/world_esp.hpp"
 #include "client/modules/visuals/ambience.hpp"
@@ -13,6 +14,7 @@
 #include "client/modules/visuals/chams.hpp"
 #include "client/modules/visuals/native_skins.hpp"
 #include "client/ui/Menu/weaverAdapter.hpp"
+#include "client/ui/Menu/umbrella/umbrella.hpp"
 #include "client/ui/Menu/guiState.hpp"
 #include "api/managers/modules/moduleManager.hpp"
 #include "api/managers/binds/bindManager.hpp"
@@ -34,7 +36,8 @@ class Adapter final:public weaver::Module {
     int id_;
 public:
     Adapter(const char* name,const char* description,weaver::Category category,int id):Module(name,description,category),id_(id) {
-        if(id==31){
+        if(id==32){addFloat("Множитель","Локальная частота стрельбы активного профиля",&client_gui::fastshoot::multiplier,1.f,2.f,"%.2f");
+        }else if(id==31){
         }else if(id==30){namespace s=client_gui::native_skins;s::initialize();
             addEnum("Оружие","Выбор оружия",&s::weapon,s::weapon_names());
             for(size_t i=0;i<s::catalog.size();++i){auto* setting=addEnum("Скин","Совместимый скин выбранного оружия",&s::selected[i],s::variant_names(i));setting->visible=[i]{return client_gui::native_skins::weapon==int(i);};}
@@ -57,10 +60,10 @@ public:
             addEnum("Тип бокса","Объёмный 3D или плоская 2D-рамка",&box_style,{"3D","2D"});
             addBool("Corners","Угловая рамка в режиме 2D",&esp_corners);
             addBool("Теги","Плашки с именами над игроками",&esp_tags);
+            addBool("Иконка предмета","Иконка над названием предмета",&esp_item_icon);
+            addFloat("Размер иконки","Размер предмета над тегом",&esp_icon_size,24,128,"%.0f")->visible=[]{return esp_item_icon;};
             addFloat("Толщина линий","Толщина рамки",&line_width,1,4,"%.1f");
             addFloat("Непрозрачность","Альфа рамок",&esp_color[3],0,1,"%.2f");
-            addBool("Иконка оружия","Предмет над ником: точная иконка или название, если текстура недоступна",&esp_item_icon);
-            addFloat("Размер иконки","Сторона иконки предмета",&esp_icon_size,24,128,"%.0f");
         } else if(id==1) addBool("Название клиента","Показывать weaver",&hud);
         else if(id==2) {
             addFloat("Размер стрелок","Размер стрелок к игрокам",&arrow_size,5,30,"%.0f");
@@ -119,7 +122,7 @@ public:
     int id()const{return id_;}
     const char* status()const override{if(id_==31&&client_gui::nofall::enabled)return client_gui::nofall::ready.load()?"Эксперимент: локальный сброс":"Ожидание мира";if(id_==18&&client_gui::fastloot::enabled)return client_gui::fastloot::available.load()?"Слоты найдены":"Нет предметов контейнера";if(id_==19&&client_gui::timer::enabled)return client_gui::timer::active.load()?"Применён":"Ожидание мира";if(id_==15&&client_gui::freecam::enabled)return client_gui::freecam::active.load()?"Полёт":"Ожидание камеры";if(id_==16&&client_gui::viewmodel::enabled)return client_gui::viewmodel::active.load()?"Применён":"Ожидание рук";return nullptr;}
     bool holdBind()const override {return id_==5;}
-    bool enabled()const override {if(id_==31)return client_gui::nofall::enabled;if(id_==30)return client_gui::native_skins::enabled;if(id_==29)return false;if(id_==28)return client_gui::crosshair::enabled;if(id_==27)return client_gui::hit_feedback::sound_enabled;if(id_==26)return client_gui::friends::filter;if(id_==25)return client_gui::world_esp::enabled;
+    bool enabled()const override {if(id_==32)return client_gui::fastshoot::enabled;if(id_==31)return client_gui::nofall::enabled;if(id_==30)return client_gui::native_skins::enabled;if(id_==29)return client_gui::chams::enabled;if(id_==28)return client_gui::crosshair::enabled;if(id_==27)return client_gui::hit_feedback::sound_enabled;if(id_==26)return client_gui::friends::filter;if(id_==25)return client_gui::world_esp::enabled;
         if(id_==20)return client_gui::ambience::enabled;if(id_==24)return client_gui::fov::enabled;if(id_==21)return client_gui::movement_assist::auto_sprint;if(id_==22)return client_gui::saturation::enabled;if(id_==23)return client_gui::aspect::enabled;
         if(id_==19)return client_gui::timer::enabled;
         if(id_==15)return client_gui::freecam::enabled;
@@ -137,7 +140,7 @@ public:
         if(id_==5)return zoom_on;if(id_==6)return watermark_on;if(id_==7)return keybinds_on;if(id_==8)return status_on;if(id_==9)return targethud_on;
         return false;
     }
-    void setEnabled(bool value)override {if(id_==31)client_gui::nofall::enabled=value;if(id_==30){client_gui::native_skins::enabled=value;}if(id_==29){client_gui::chams::enabled=false;client_gui::chams::cancel();}if(id_==28)client_gui::crosshair::enabled=value;if(id_==27)client_gui::hit_feedback::sound_enabled=value;if(id_==26)client_gui::friends::filter=value;if(id_==25)client_gui::world_esp::enabled=value;
+    void setEnabled(bool value)override {if(id_==32)client_gui::fastshoot::enabled=value;if(id_==31)client_gui::nofall::enabled=value;if(id_==30){client_gui::native_skins::enabled=value;}if(id_==29){client_gui::chams::enabled=value;if(!value)client_gui::chams::cancel();}if(id_==28)client_gui::crosshair::enabled=value;if(id_==27)client_gui::hit_feedback::sound_enabled=value;if(id_==26)client_gui::friends::filter=value;if(id_==25)client_gui::world_esp::enabled=value;
         if(id_==20)client_gui::ambience::enabled=value;if(id_==24)client_gui::fov::enabled=value;if(id_==21)client_gui::movement_assist::auto_sprint=value;if(id_==22)client_gui::saturation::enabled=value;if(id_==23)client_gui::aspect::enabled=value;
         if(id_==19)client_gui::timer::enabled=value;
         if(id_==15)client_gui::freecam::enabled=value;if(id_==16)client_gui::viewmodel::enabled=value;if(id_==17){client_gui::particles::enabled=value;if(!value)client_gui::particles::clear();}if(id_==18){client_gui::fastloot::enabled=value;if(!value)client_gui::fastloot::release();}
@@ -156,7 +159,7 @@ public:
  if(ImGui::Button("Добавить")){if(client_gui::friends::add(nickname)){nickname[0]=0;save_config();}}
  for(size_t i=0;i<client_gui::friends::names.size();++i){ImGui::PushID(static_cast<int>(i));ImGui::TextUnformatted(client_gui::friends::names[i].c_str());ImGui::SameLine();if(ImGui::SmallButton("Удалить")){client_gui::friends::names.erase(client_gui::friends::names.begin()+i);save_config();ImGui::PopID();break;}ImGui::PopID();}
  }
-if(id_==20&&!client_gui::ambience::error().empty())ImGui::TextWrapped("%s",client_gui::ambience::error().c_str());if(id_==22&&!client_gui::saturation::error().empty())ImGui::TextWrapped("%s",client_gui::saturation::error().c_str());if(id_==10&&!client_gui::hands::error().empty())ImGui::TextWrapped("%s",client_gui::hands::error().c_str());if(id_==4){bool silent=false;ImGui::BeginDisabled();ImGui::Checkbox("Silent (недоступен)",&silent);ImGui::EndDisabled();ImGui::TextDisabled(aim_always?"Наведение без ПКМ":"Удерживайте ПКМ");if(aim_predict)ImGui::TextWrapped("%s",client_gui::prediction::status_text());}if(id_==12)ImGui::TextDisabled(recoil_ready.load()?"Профиль отдачи обработан":"Ожидается активный профиль оружия");}
+if(id_==20&&!client_gui::ambience::error().empty())ImGui::TextWrapped("%s",client_gui::ambience::error().c_str());if(id_==22&&!client_gui::saturation::error().empty())ImGui::TextWrapped("%s",client_gui::saturation::error().c_str());if(id_==10&&!client_gui::hands::error().empty())ImGui::TextWrapped("%s",client_gui::hands::error().c_str());if(id_==4){bool silentOn=client_gui::aim::silent::enabled.load();if(ImGui::Checkbox("Silent",&silentOn))client_gui::aim::silent::set_enabled(silentOn);ImGui::TextWrapped("%s",client_gui::aim::silent::status_text());ImGui::TextDisabled(aim_always?"Наведение без ПКМ":"Удерживайте ПКМ");if(aim_predict)ImGui::TextWrapped("%s",client_gui::prediction::status_text());}if(id_==12)ImGui::TextDisabled(recoil_ready.load()?"Профиль отдачи обработан":"Ожидается активный профиль оружия");}
 };
 std::vector<std::unique_ptr<Adapter>> adapters;
 std::string last_config;
@@ -194,6 +197,8 @@ void initialize() {
         adapters.emplace_back(std::make_unique<Adapter>("Friends","Добавление и удаление друзей по нику; настройки по ПКМ",Category::Friend,26));
         adapters.emplace_back(std::make_unique<Adapter>("HitSound","Звук при подтверждённом игровом HitMarker",Category::Combat,27));
         adapters.emplace_back(std::make_unique<Adapter>("Crosshair","Градиентные линии при прицеливании",Category::Visuals,28));
+        adapters.emplace_back(std::make_unique<Adapter>("Chams","Цвет модели игрока от выбранной темы",Category::Visuals,29));
+        adapters.emplace_back(std::make_unique<Adapter>("FastShoot","Локальная частота стрельбы активного профиля оружия",Category::Combat,32));
         adapters.emplace_back(std::make_unique<Adapter>("SkinChanger","Локальные раскраски оружия в руках; исходная геометрия сохраняется",Category::Visuals,30));
         adapters.emplace_back(std::make_unique<Adapter>("NoFall","Экспериментальный сброс дистанции падения; отмена серверного урона не подтверждена",Category::Player,31));
         for(auto& value:adapters)weaver::modules::add(value.get());
@@ -208,8 +213,10 @@ void before_frame(){weaver::binds::tick(client_gui::detail::menu_open.load());we
 void commit() {
     for(unsigned i=0;i<adapters.size();++i)module_keys[adapters[i]->id()]=adapters[i]->key();
     binding.store(module_keys[0]);
+    weaver::theme::set_accent(client_gui::umbrella::theme_accent());
     theme_index=weaver::theme::current();blue=weaver::theme::p().accent.u32();
     std::ostringstream out;
+    auto guiAccent=client_gui::umbrella::custom_accent();out<<client_gui::umbrella::selected_theme()<<' '<<guiAccent.x<<' '<<guiAccent.y<<' '<<guiAccent.z<<' ';
     for(int selected:client_gui::native_skins::selected)out<<selected<<' ';
     out<<client_gui::native_skins::enabled<<' ';
     out<<client_gui::fastshoot::multiplier<<' ';
@@ -220,7 +227,7 @@ void commit() {
     {namespace c=client_gui::chams;out<<c::enabled<<' '<<c::through_walls<<' '<<c::style<<' '<<c::opacity<<' '<<c::speed<<' ';}
     {namespace c=client_gui::crosshair;out<<c::enabled<<' '<<c::length<<' '<<c::gap<<' '<<c::speed<<' '<<c::opacity<<' '<<c::color_mode<<' '<<c::red<<' '<<c::green<<' '<<c::blue<<' ';}
     out<<binding.load()<<' '<<client_gui::detail::enabled->load()<<' '<<hud<<' '<<array_list<<' '<<arrows<<' '<<arrow_size<<' '<<arrow_radius<<' '<<aim_fov<<' '<<theme_index<<' '<<line_width<<' '<<esp_lines<<' '<<color_choice;
-    out<<' '<<aim_on<<' '<<aim_priority<<' '<<aim_multipoints<<' '<<menu_blur;
+    out<<' '<<aim_on<<' '<<aim_priority<<' '<<aim_multipoints<<' '<<client_gui::aim::silent::enabled.load()<<' '<<menu_blur;
     out<<' '<<esp_corners;
     out<<' '<<box_style<<' '<<esp_tags<<' '<<aim_part<<' '<<aim_smooth;
     out<<' '<<arrow_mode<<' '<<tracer_width<<' '<<zoom_mode<<' '<<zoom_strength<<' '<<zoom_smoothing<<' '<<watermark_on<<' '<<keybinds_on<<' '<<status_on<<' '<<targethud_on<<' '<<hud_size<<' '<<keys_only_active;

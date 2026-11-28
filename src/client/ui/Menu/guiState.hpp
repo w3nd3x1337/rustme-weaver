@@ -9,6 +9,8 @@
 #include <vector>
 #include <array>
 namespace client_gui::detail {
+inline std::atomic<bool> recoil_curve_ready{false};
+inline std::atomic<unsigned> recoil_curve_frames{0};
 struct Event { HWND window; UINT message; WPARAM wparam; LPARAM lparam; };
 extern std::mutex event_mutex;
 extern std::vector<Event> events;
@@ -40,7 +42,7 @@ extern float esp_icon_size;
 extern float status_cold,status_hot;
 extern float aim_smooth;
 extern int theme_index;
-inline constexpr unsigned module_count=32;
+inline constexpr unsigned module_count=33;
 extern std::array<int,module_count> module_keys;
 extern bool no_render,cancel_hurt,no_recoil_on,fullbright_on;
 extern std::atomic<bool> recoil_ready,fullbright_ready;
@@ -66,6 +68,9 @@ struct Panel { const char* name; ImVec2 position; const char* items; bool expand
 extern Panel panels[7];
 void save_config();
 void load_config();
+std::vector<std::string> named_configs();
+bool save_named_config(const std::string& name,std::string& error);
+bool load_named_config(const std::string& name,std::string& error);
 std::string bind_name(int key);
 LRESULT CALLBACK window_proc(HWND,UINT,WPARAM,LPARAM);
 void process_events();

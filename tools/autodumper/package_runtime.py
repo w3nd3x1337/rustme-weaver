@@ -2,6 +2,14 @@ from pathlib import Path
 import shutil
 import sys
 import zipfile
+import hashlib
+
+
+def copy_changed(source, target):
+    # A running dumper locks its interpreter. Identical runtime files need no write.
+    if target.exists() and hashlib.sha256(source.read_bytes()).digest() == hashlib.sha256(target.read_bytes()).digest():
+        return
+    shutil.copy2(source, target)
 
 root = Path(__file__).resolve().parent / 'runtime'
 root.mkdir(exist_ok=True)
@@ -9,12 +17,12 @@ base = Path(sys.base_prefix)
 for name in ('python.exe', 'python3.dll', f'python{sys.version_info.major}{sys.version_info.minor}.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'):
     source = base / name
     if source.exists():
-        shutil.copy2(source, root / name)
+        copy_changed(source, root / name)
 dlls = root / 'DLLs'
 dlls.mkdir(exist_ok=True)
 for source in (base / 'DLLs').iterdir():
     if source.suffix.lower() in ('.pyd', '.dll'):
-        shutil.copy2(source, dlls / source.name)
+        copy_changed(source, dlls / source.name)
 archive_name = f'python{sys.version_info.major}{sys.version_info.minor}.zip'
 with zipfile.ZipFile(root / archive_name, 'w', zipfile.ZIP_DEFLATED) as archive:
     for source in (base / 'Lib').rglob('*.py'):

@@ -45,6 +45,8 @@ TranslateFFn original_translate_f{};
 TranslateDFn original_translate_d{};
 thread_local bool inside_draw = false;
 thread_local bool hand_pass=false;
+thread_local bool binding_texture=false;
+void install_context_hooks();
 thread_local std::unordered_set<Address> drawn;
 struct RenderBox {
     HGLRC context{};Address entity{};std::string name,item;int ammo{-1};client_gui::Health health;
@@ -79,6 +81,7 @@ void capture_aim_depth() {
     if(bind_framebuffer){glGetIntegerv(0x8CAA,&read_fbo);glGetIntegerv(0x8CA6,&draw_fbo);bind_framebuffer(0x8CA8,draw_fbo);}
     glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);glPixelStorei(GL_PACK_ALIGNMENT,1);glPixelStorei(GL_PACK_ROW_LENGTH,0);glPixelStorei(GL_PACK_SKIP_PIXELS,0);glPixelStorei(GL_PACK_SKIP_ROWS,0);glPixelStorei(GL_PACK_SWAP_BYTES,GL_FALSE);
     struct Restore {BindBuffer buffer;BindFramebuffer framebuffer;GLint pack,read_fbo;~Restore(){glPopClientAttrib();if(buffer)buffer(0x88EB,pack);if(framebuffer)framebuffer(0x8CA8,read_fbo);}} restore{bind_buffer,bind_framebuffer,pack,read_fbo};
+    auto shared=std::atomic_load(&latest_frame);const float base_fov=shared?shared->base_fov:90;
     unsigned visible=0;bool read_any=false;
     for(const auto& box:pending_boxes){
         if(box.context!=wglGetCurrentContext()||box.viewport[2]!=viewport_values[2]||box.viewport[3]!=viewport_values[3])continue;
@@ -89,7 +92,7 @@ void capture_aim_depth() {
             auto pixel=aim::project_point(box.projection,point,box.viewport);
             if(!pixel.valid)continue;
             double distance=std::hypot(std::hypot(point.x,point.y),point.z),angle=std::acos(std::clamp(-point.z/distance,-1.,1.))*180/3.141592653589793;
-            if(point.index!=0&&angle>detail::aim_fov*.5+2)continue;
+            if(point.index!=0&&angle>aim::selection_fov(detail::aim_fov,base_fov,float(box.projection[5]))*.5+2)continue;
             int x=std::clamp(static_cast<int>(pixel.x),box.viewport[0],box.viewport[0]+box.viewport[2]-1),y=std::clamp(static_cast<int>(pixel.y),box.viewport[1],box.viewport[1]+box.viewport[3]-1);
             queries.push_back({point,x,y});left=std::min(left,x);right=std::max(right,x);bottom=std::min(bottom,y);top=std::max(top,y);
         }
@@ -162,7 +165,9 @@ unsigned render_pending() {
     unsigned rendered = 0;
     if(!shared)client_gui::fastloot::release();
     if(shared) {
-        Frame frame=*shared;refresh_camera(frame);if(frame.world!=velocity_world){velocity_tracker.reset();velocity_world=frame.world;}
+        Frame frame=*shared;refresh_camera(frame);
+        for(const auto& box:pending_boxes)if(box.context==wglGetCurrentContext()&&std::isfinite(box.projection[5])&&box.projection[5]>0&&std::abs(box.projection[11]+1)<.01&&std::abs(box.projection[15])<.01){frame.projection_matrix=box.projection;break;}
+        if(frame.world!=velocity_world){velocity_tracker.reset();velocity_world=frame.world;}
         if(frame.camera_valid) {
             int axis=preferred_axis.load();if(axis<0)axis=1;
             std::vector<client_gui::ArrowTarget> targets;
@@ -186,10 +191,17 @@ unsigned render_pending() {
                 auto captured=std::find_if(pending_boxes.begin(),pending_boxes.end(),[&](const auto& b){return b.entity==entity.address&&b.context==wglGetCurrentContext();});
                 auto visible=depth_targets.find(entity.address);
                 if(visible!=depth_targets.end()&&GetTickCount64()-frame.sample_tick<=150&&(!client_gui::friends::filter||!client_gui::friends::contains(entity.name))){
-                    double age=std::clamp((GetTickCount64()-frame.sample_tick)*.001,0.,.1);
-                    auto lead=client_gui::prediction::calculate({dx,dy+(entity.max.y-entity.min.y)*fraction,dz},velocity,client_gui::detail::aim_predict,client_gui::detail::aim_predict_mode,client_gui::detail::aim_predict_ms*.001,frame.ballistics,age);client_gui::prediction::set_status(lead.status);
-                    double lx=axis?lead.offset.z:lead.offset.x,lz=axis?lead.offset.x:lead.offset.z;
-                    for(auto candidate:visible->second){candidate.distance=std::hypot(std::hypot(dx,dy),dz);candidate.lead_x=camera[0]*lx+camera[4]*lead.offset.y+camera[8]*lz;candidate.lead_y=camera[1]*lx+camera[5]*lead.offset.y+camera[9]*lz;candidate.lead_z=camera[2]*lx+camera[6]*lead.offset.y+camera[10]*lz;aim_targets.push_back(candidate);}
+                    double age=std::clamp((GetTickCount64()-frame.sample_tick)*.001,0.,.25);
+                    for(auto candidate:visible->second){
+                        double wx=camera[0]*candidate.x+camera[1]*candidate.y+camera[2]*candidate.z;
+                        double wy=camera[4]*candidate.x+camera[5]*candidate.y+camera[6]*candidate.z;
+                        double wz=camera[8]*candidate.x+camera[9]*candidate.y+camera[10]*candidate.z;
+                        auto lead=client_gui::prediction::calculate({axis?wz:wx,wy,axis?wx:wz},velocity,client_gui::detail::aim_predict,client_gui::detail::aim_predict_mode,client_gui::detail::aim_predict_ms*.001,frame.ballistics,age);
+                        client_gui::prediction::set_status(lead.status);
+                        if(lead.status==client_gui::prediction::Status::OutOfRange)continue;
+                        double lx=axis?lead.offset.z:lead.offset.x,lz=axis?lead.offset.x:lead.offset.z;
+                        candidate.distance=std::hypot(std::hypot(dx,dy),dz);candidate.lead_x=camera[0]*lx+camera[4]*lead.offset.y+camera[8]*lz;candidate.lead_y=camera[1]*lx+camera[5]*lead.offset.y+camera[9]*lz;candidate.lead_z=camera[2]*lx+camera[6]*lead.offset.y+camera[10]*lz;aim_targets.push_back(candidate);
+                    }
                 }
                 if(drawing_enabled.load()) {
                     auto model=frame.camera_matrix;
@@ -238,7 +250,7 @@ unsigned render_pending() {
             client_gui::particles::step(frame,axis);
             client_gui::display::set_data(std::move(hud));
             client_gui::draw_arrows(targets);
-            client_gui::aim::draw_fov(frame.projection_matrix);client_gui::aim::configure_control(frame.mouse_sensitivity,frame.base_fov,frame.invert_mouse,frame.camera_matrix,frame.projection_matrix,frame.input_valid);client_gui::aim::update(aim_targets);
+            client_gui::aim::draw_fov(frame.projection_matrix,frame.base_fov);client_gui::aim::configure_control(frame.mouse_sensitivity,frame.base_fov,frame.invert_mouse,frame.camera_matrix,frame.projection_matrix,frame.input_valid);client_gui::aim::update(aim_targets,axis);
             client_gui::fastloot::tick(GetForegroundWindow()==client_gui::detail::game_window,client_gui::detail::menu_open.load(),ImGui::GetIO().WantTextInput,client_gui::fastloot::enabled?loot_context():client_gui::fastloot::Context{});
         } else if(drawing_enabled.load())for(const auto& box:pending_boxes) {
             if(box.context==wglGetCurrentContext()&&client_gui::draw_box(box.modelview,box.projection,box.viewport,box.width,box.height,box.depth,box.name,box.item,box.ammo,box.health))++rendered;
@@ -270,6 +282,7 @@ void reset_hurt_sequence();
 void reset_freecam_frame();
 BOOL WINAPI swap(HDC dc) {
     CallbackGuard guard;
+    install_context_hooks();
     swap_count.fetch_add(1);
     static bool toggle_held = false, stop_held = false, menu_held = false;
     HWND foreground = GetForegroundWindow();
@@ -370,11 +383,25 @@ void apply_viewmodel() {
 
 using ClearFn=void(APIENTRY*)(GLbitfield);using OrthoFn=void(APIENTRY*)(GLdouble,GLdouble,GLdouble,GLdouble,GLdouble,GLdouble);
 ClearFn original_clear{};OrthoFn original_ortho{};
-void APIENTRY clear(GLbitfield flags){CallbackGuard guard;if(!inside_draw&&!stop_requested.load()&&flags==GL_DEPTH_BUFFER_BIT){try{capture_aim_depth();}catch(...){depth_targets.clear();depth_ready.store(false);}inside_draw=true;client_gui::particles::capture_world_depth();client_gui::ambience::draw();inside_draw=false;client_gui::hands::capture();hand_pass=true;viewmodel_applied=false;inside_draw=true;try{auto frame=std::atomic_load(&latest_frame);client_gui::native_skins::begin(frame?client_gui::native_skins::Target{frame->skin_weapon,frame->skin_textures}:client_gui::native_skins::Target{},frame&&client_gui::ready()&&wglGetCurrentContext()==client_gui::detail::game_context&&GetTickCount64()-frame->sample_tick<250);}catch(...){client_gui::native_skins::end();}inside_draw=false;}original_clear(flags);}
+void APIENTRY clear(GLbitfield flags){CallbackGuard guard;if(!inside_draw&&!stop_requested.load()&&flags==GL_DEPTH_BUFFER_BIT){try{capture_aim_depth();}catch(...){depth_targets.clear();depth_ready.store(false);}inside_draw=true;client_gui::particles::capture_world_depth();client_gui::ambience::draw();inside_draw=false;client_gui::hands::capture();hand_pass=true;viewmodel_applied=false;inside_draw=true;try{auto frame=std::atomic_load(&latest_frame);client_gui::native_skins::begin(frame?client_gui::native_skins::Target{frame->skin_weapon.empty()?frame->local_item:frame->skin_weapon,frame->skin_textures}:client_gui::native_skins::Target{},frame&&client_gui::ready()&&wglGetCurrentContext()==client_gui::detail::game_context&&GetTickCount64()-frame->sample_tick<250);}catch(...){client_gui::native_skins::end();}inside_draw=false;}original_clear(flags);}
 void APIENTRY ortho(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){CallbackGuard guard;if(!inside_draw&&!stop_requested.load()){inside_draw=true;client_gui::native_skins::end();inside_draw=false;client_gui::hands::composite();hand_pass=false;}original_ortho(l,r,b,t,n,f);}
 
 using BindTextureFn=void(APIENTRY*)(GLenum,GLuint);BindTextureFn original_bind_texture{};
-void APIENTRY bind_texture(GLenum target,GLuint id){CallbackGuard guard;if(inside_draw||stop_requested.load())original_bind_texture(target,id);else client_gui::fullbright::bind_texture(original_bind_texture,target,client_gui::native_skins::remap(target,id));}
+BindTextureFn original_driver_bind{};
+HGLRC texture_hook_context{};
+struct BindScope{bool previous=binding_texture;BindScope(){binding_texture=true;}~BindScope(){binding_texture=previous;}};
+void APIENTRY bind_texture(GLenum target,GLuint id){CallbackGuard guard;if(inside_draw||binding_texture||stop_requested.load())original_bind_texture(target,id);else{BindScope scope;client_gui::fullbright::bind_texture(original_bind_texture,target,client_gui::native_skins::remap(target,id));}}
+void APIENTRY driver_bind_texture(GLenum target,GLuint id){CallbackGuard guard;if(inside_draw||binding_texture||stop_requested.load())original_driver_bind(target,id);else{BindScope scope;client_gui::fullbright::bind_texture(original_driver_bind,target,client_gui::native_skins::remap(target,id));}}
+void install_context_hooks(){
+ HGLRC context=wglGetCurrentContext();if(!context||context==texture_hook_context||original_driver_bind||stop_requested.load())return;texture_hook_context=context;
+ auto driver=reinterpret_cast<void*>(wglGetProcAddress("glBindTexture"));auto exported=reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"opengl32.dll"),"glBindTexture"));
+ if(!driver||reinterpret_cast<uintptr_t>(driver)<=3||driver==reinterpret_cast<void*>(-1))return;
+ if(driver==exported){client_gui::native_skins::direct_remap.store(true);return;}
+ if(MH_CreateHook(driver,reinterpret_cast<void*>(&driver_bind_texture),reinterpret_cast<void**>(&original_driver_bind))==MH_OK){
+  if(MH_EnableHook(driver)==MH_OK){client_gui::native_skins::direct_remap.store(true);log_line("Driver texture binding bridge enabled");}
+  else{MH_RemoveHook(driver);original_driver_bind=nullptr;}
+ }
+}
 using UploadTextureFn=void(APIENTRY*)(GLenum,GLint,GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,const void*);UploadTextureFn original_upload{};
 void APIENTRY upload_texture(GLenum target,GLint level,GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,GLenum type,const void* data){CallbackGuard guard;if(inside_draw||stop_requested.load())original_upload(target,level,x,y,w,h,format,type,data);else client_gui::fullbright::upload(original_upload,target,level,x,y,w,h,format,type,data);}
 void check_hook(MH_STATUS status, const char* stage) { if (status != MH_OK) throw std::runtime_error(std::string(stage) + ": " + MH_StatusToString(status)); }
@@ -400,7 +427,7 @@ void remove_hooks() {
     if (hooks_initialized) MH_DisableHook(MH_ALL_HOOKS);
     ULONGLONG deadline = GetTickCount64() + 5000;
     while (callbacks.load() && GetTickCount64() < deadline) Sleep(10);
-    if (hooks_initialized && !callbacks.load()) { MH_RemoveHook(MH_ALL_HOOKS); MH_Uninitialize(); }
+    if (hooks_initialized && !callbacks.load()) { MH_RemoveHook(MH_ALL_HOOKS); MH_Uninitialize(); original_driver_bind=nullptr;texture_hook_context=nullptr;client_gui::native_skins::direct_remap.store(false); }
     hooks_initialized=false;
 }
 std::size_t pending_count() {return pending_boxes.size();}

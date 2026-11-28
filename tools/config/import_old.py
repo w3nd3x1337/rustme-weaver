@@ -40,9 +40,10 @@ tails['WEAVER_HUD_ARRAY_POSITION_V1']='WEAVER_HUD_ARRAY_POSITION_V1 -1 8'
 count_match=re.search(r'module_count\s*=\s*(\d+)',(PROJECT/'src/client/ui/Menu/guiState.hpp').read_text())
 count=int(count_match[1])
 all_keys=keys+[0]*max(0,count-len(keys))
-for tag,index in [('WEAVER_WORLDESP_V1',25),('WEAVER_HITSOUND_V2',27),('WEAVER_CROSSHAIR_V1',28),('WEAVER_CHAMS_V2',29),('WEAVER_FASTSHOOT_V1',31)]:
+for tag,index in [('WEAVER_WORLDESP_V1',25),('WEAVER_HITSOUND_V2',27),('WEAVER_CROSSHAIR_V1',28),('WEAVER_CHAMS_V2',29),('WEAVER_FASTSHOOT_V1',32)]:
     if tag in tails and index<count:all_keys[index]=int(tails[tag].split()[1])
-tails['WEAVER_MODULE_KEYS_V1']='WEAVER_MODULE_KEYS_V1 '+' '.join(map(str,all_keys[:count]))
+tails.pop('WEAVER_MODULE_KEYS_V1',None)
+tails['WEAVER_MODULE_KEYS_V2']='WEAVER_MODULE_KEYS_V2 '+str(count)+' '+' '.join(map(str,all_keys[:count]))
 result=[lines[0],'weaver_UI_V6 '+' '.join(map(str,keys[:15]))]+lines[2:9]+list(tails.values())
 target.write_text('\n'.join(result)+'\n',encoding='utf-8')
 report=dict(source=str(source),destination=str(target),backup=str(backup),format='LUNARIS_UI_V10 -> weaver_UI_V6',keysImported=len(keys),sections=list(tails))

@@ -36,6 +36,7 @@ struct Palette {
 int count();
 int current();
 void set(int index);
+void set_accent(ImU32 color);
 const char* name(int index);
 bool gradient(int index);
 Color accentA(int index);

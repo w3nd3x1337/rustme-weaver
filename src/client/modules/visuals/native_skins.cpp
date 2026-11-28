@@ -36,6 +36,39 @@ struct Pixels {
  }
  ~Pixels(){if(!valid)return;glBindTexture(GL_TEXTURE_2D,binding);glPopClientAttrib();if(bind){bind(0x88EB,pack);bind(0x88EC,unpack);}}
 };
+struct SignatureScan {std::string variant;GLuint cursor=1;ULONGLONG retry{};std::unordered_map<unsigned,GLuint> sources;};
+SignatureScan signature_scan;
+std::unordered_map<unsigned,std::pair<uint64_t,uint64_t>> image_signatures;
+std::pair<uint64_t,uint64_t> image_signature(unsigned resource,const Image& value){
+ auto found=image_signatures.find(resource);if(found!=image_signatures.end())return found->second;
+ auto reversed=value.pixels;size_t stride=size_t(value.width)*4;
+ for(unsigned y=0;y<value.height;++y)std::copy_n(value.pixels.data()+size_t(y)*stride,stride,reversed.data()+size_t(value.height-1-y)*stride);
+ return image_signatures.emplace(resource,std::make_pair(hash(value.pixels),hash(reversed))).first->second;
+}
+std::vector<unsigned> signature_sources(const Variant& variant){
+ std::string key=std::string(variant.weapon)+"/"+variant.name;
+ if(signature_scan.variant!=key){signature_scan={};signature_scan.variant=key;signature_matches.store(0);signature_scanned.store(0);}
+ auto complete=[&](){for(const auto& pair:variant.images){auto f=signature_scan.sources.find(pair.slot);if(f==signature_scan.sources.end()||!glIsTexture(f->second))return false;}return !variant.images.empty();};
+ if(!complete()&&GetTickCount64()>=signature_scan.retry){
+  Pixels state;if(!state.valid)return {};
+  auto deadline=GetTickCount64()+2;unsigned visited=0,readbacks=0;
+  while(visited++<128&&GetTickCount64()<=deadline&&readbacks<1){
+   GLuint id=signature_scan.cursor++;if(id>65535){signature_scan.cursor=1;signature_scan.retry=GetTickCount64()+1000;break;}
+   signature_scanned.store(id);if(!glIsTexture(id))continue;
+   glBindTexture(GL_TEXTURE_2D,id);GLint width=0,height=0;glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&height);
+   std::vector<const ImagePair*> possible;
+   for(const auto& pair:variant.images){auto src=image(pair.source);if(src&&width==int(src->width)&&height==int(src->height))possible.push_back(&pair);}
+   if(possible.empty())continue;
+   std::vector<unsigned char> actual(size_t(width)*height*4);glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,actual.data());++readbacks;auto actual_hash=hash(actual);
+   for(auto pair:possible){auto src=image(pair->source);auto expected=image_signature(pair->source,*src);if(actual_hash==expected.first||actual_hash==expected.second)signature_scan.sources[pair->slot]=id;}
+   signature_matches.store(static_cast<unsigned>(signature_scan.sources.size()));
+   if(complete())break;
+  }
+ }
+ if(!complete())return {};
+ unsigned size=0;for(const auto& pair:variant.images)size=std::max(size,pair.slot+1);std::vector<unsigned> result(size);
+ for(const auto& pair:variant.images)result[pair.slot]=signature_scan.sources[pair.slot];return result;
+}
 GLuint prepare(GLuint source,const ImagePair& pair){
  if(!source||!glIsTexture(source))return 0;
  auto src=image(pair.source),dst=image(pair.target);if(!src||!dst)return 0;
@@ -44,12 +77,8 @@ GLuint prepare(GLuint source,const ImagePair& pair){
  glBindTexture(GL_TEXTURE_2D,source);GLint width=0,height=0,internal=0;glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&height);glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_INTERNAL_FORMAT,&internal);
  if(width!=int(src->width)||height!=int(src->height)||width<1||height<1||dst->width!=src->width||dst->height!=src->height)return 0;
  std::vector<unsigned char> actual(size_t(width)*height*4);glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,actual.data());
- bool flip=false;auto original_hash=hash(actual);
- if(original_hash!=hash(src->pixels)){
-  auto reversed=src->pixels;size_t stride=size_t(width)*4;
-  for(int y=0;y<height;++y)std::copy_n(src->pixels.data()+size_t(y)*stride,stride,reversed.data()+size_t(height-1-y)*stride);
-  if(original_hash!=hash(reversed)){mismatches.fetch_add(1);return 0;}flip=true;
- }
+ bool flip=false;auto original_hash=hash(actual);auto expected=image_signature(pair.source,*src);
+ if(original_hash!=expected.first){if(original_hash!=expected.second){mismatches.fetch_add(1);return 0;}flip=true;}
  for(auto& cached:textures)if(cached.source==source&&cached.source_resource==pair.source&&cached.target_resource==pair.target&&glIsTexture(cached.target)){cached.verified=GetTickCount64();return cached.target;}
  std::vector<Mip> original;
  for(int level=0;level<16;++level){GLint w=0,h=0;glGetTexLevelParameteriv(GL_TEXTURE_2D,level,GL_TEXTURE_WIDTH,&w);glGetTexLevelParameteriv(GL_TEXTURE_2D,level,GL_TEXTURE_HEIGHT,&h);if(w<=0||h<=0)break;Mip mip{level,w,h,std::vector<unsigned char>(size_t(w)*h*4)};glGetTexImage(GL_TEXTURE_2D,level,GL_RGBA,GL_UNSIGNED_BYTE,mip.pixels.data());original.push_back(std::move(mip));if(w==1&&h==1)break;}
@@ -86,10 +115,11 @@ void begin(const Target& target,bool allowed){
  const Variant* chosen=nullptr;
  for(size_t i=0;i<catalog.size();++i)if(catalog[i].name==target.weapon&&selected[i]>0&&selected[i]<int(catalog[i].variants.size()))for(auto& v:variants)if(target.weapon==v.weapon&&catalog[i].variants[selected[i]]==v.name)chosen=&v;
  if(!chosen)return;
+ auto sources=target.textures.empty()?signature_sources(*chosen):target.textures;
  // Prepare the full changed-material set before enabling any replacement.
- for(auto& pair:chosen->images){if(pair.slot>=target.textures.size()){replacements.clear();return;}auto source=target.textures[pair.slot];auto texture=prepare(source,pair);if(!texture){replacements.clear();return;}replacements[source]=texture;}
+ for(auto& pair:chosen->images){if(pair.slot>=sources.size()){replacements.clear();return;}auto source=sources[pair.slot];auto texture=prepare(source,pair);if(!texture){if(target.textures.empty()){signature_scan.sources.erase(pair.slot);signature_scan.cursor=1;}replacements.clear();return;}replacements[source]=texture;}
  pass=!replacements.empty();ready.store(pass);
- if(pass){Pixels pixels;if(!pixels.valid){pass=false;ready.store(false);replacements.clear();return;}
+ if(pass&&!direct_remap.load()){Pixels pixels;if(!pixels.valid){pass=false;ready.store(false);replacements.clear();return;}
   for(const auto& pair:replacements)for(auto& entry:textures)if(entry.source==pair.first&&entry.target==pair.second){glBindTexture(GL_TEXTURE_2D,entry.source);for(auto& mip:entry.replacement)glTexSubImage2D(GL_TEXTURE_2D,mip.level,0,0,mip.width,mip.height,GL_RGBA,GL_UNSIGNED_BYTE,mip.pixels.data());changed.push_back({entry.source,entry.target});uploads.fetch_add(1);break;}
  }
 
